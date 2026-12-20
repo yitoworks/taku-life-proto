@@ -26,6 +26,7 @@ import {
   applyMana,
   applyRingBearer,
   applySoloOpponentPartners,
+  applyTurnPass,
   applyUndercityComplete,
   applyUndercityRoom,
   applyManualElimination,
@@ -76,9 +77,11 @@ export function useGame() {
       const frames = rec.frames.slice(0, rec.cursor + 1)
       let cursor = rec.cursor
       let snap = before
+      const stampTurn = settingsRef.current.turnTracking
       for (const ev of result.events) {
         snap = result.snap
-        frames.push({ event: ev, snap })
+        const event = stampTurn ? { ...ev, turn: snap.turnNumber } : { ...ev, turn: undefined }
+        frames.push({ event, snap })
         cursor += 1
       }
       const next: GameRecord = { ...rec, frames, cursor }
@@ -144,9 +147,12 @@ export function useGame() {
     (setup: GameSetup) => {
       flushPending()
       const frame = startGame(setup)
+      if (settingsRef.current.turnTracking) {
+        frame.event.turn = frame.snap.turnNumber
+      }
       const next: GameRecord = {
         version: 1,
-        setup,
+        setup: { ...setup, fourLayout: setup.fourLayout ?? 'landscape' },
         settings: settingsRef.current,
         frames: [frame],
         cursor: 0,
@@ -275,6 +281,7 @@ export function useGame() {
     setEliminated: (playerId: string, eliminated: boolean) =>
       withFlush((s) => applyManualElimination(s, playerId, eliminated)),
     setDayNight: (dayNight: DayNight) => withFlush((s) => applyDayNight(s, dayNight)),
+    passTurn: () => withFlush((s) => applyTurnPass(s)),
     setFirstPlayer: (playerId: string, how: string) =>
       withFlush((s) => applyFirstPlayer(s, playerId, how)),
     logDice: (summary: string, detail?: string) => {

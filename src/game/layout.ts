@@ -1,4 +1,4 @@
-import type { DuelLayout, GameMode, Rotation } from '../types'
+import type { DuelLayout, FourLayout, GameMode, Rotation } from '../types'
 
 export function layoutClass(mode: string, count: number, duelLayout: string): string {
   if (mode === 'solo' || count === 1) return 'layout-solo'
@@ -32,6 +32,7 @@ export function defaultRotation(
   layout: DuelLayout,
   index: number,
   count: number,
+  fourLayout: FourLayout = 'landscape',
 ): Rotation {
   if (mode === 'solo' || count <= 1) return 0
   if (mode === 'duel' || count === 2) {
@@ -43,7 +44,16 @@ export function defaultRotation(
     if (index === 1) return 180
     return 180
   }
-  if (count === 4) return index < 2 ? 0 : 180
+  if (count === 4) {
+    if (fourLayout === 'portrait') return index < 2 ? 0 : 180
+    // Landscape table: left column faces left (90), right column faces right (270).
+    // orderedSeats puts P3/P4 on the top row and P1/P2 on the bottom row.
+    return index % 2 === 0 ? 90 : 270
+  }
   if (count === 5) return index < 2 ? 0 : 180
   return index < 3 ? 0 : 180
+}
+
+export function nextRotation(rotation: Rotation): Rotation {
+  return ((rotation + 90) % 360) as Rotation
 }

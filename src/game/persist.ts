@@ -13,6 +13,7 @@ function normalizeSettings(raw: Partial<Settings> | null | undefined): Settings 
     syncCommanderDamage: raw?.syncCommanderDamage ?? DEFAULT_SETTINGS.syncCommanderDamage,
     idleDim: raw?.idleDim ?? DEFAULT_SETTINGS.idleDim,
     wakeLock: raw?.wakeLock ?? DEFAULT_SETTINGS.wakeLock,
+    turnTracking: raw?.turnTracking ?? DEFAULT_SETTINGS.turnTracking,
   }
 }
 
@@ -58,6 +59,14 @@ function normalizeSnapshot(snap: Snapshot | null | undefined, solo: boolean): Sn
     dayNight: normalizeDayNight(snap.dayNight),
     startedAt: typeof snap.startedAt === 'number' ? snap.startedAt : Date.now(),
     firstPlayerId: snap.firstPlayerId ?? null,
+    activePlayerId: snap.activePlayerId ?? snap.players[0]?.id ?? null,
+    turnNumber: typeof snap.turnNumber === 'number' && snap.turnNumber > 0 ? snap.turnNumber : 1,
+    turnStartedAt:
+      typeof snap.turnStartedAt === 'number'
+        ? snap.turnStartedAt
+        : typeof snap.startedAt === 'number'
+          ? snap.startedAt
+          : Date.now(),
   }
 }
 
@@ -79,6 +88,13 @@ export function loadGame(): GameRecord | null {
     const cursor = Math.max(0, Math.min(parsed.cursor ?? 0, frames.length - 1))
     return {
       ...parsed,
+      setup: {
+        mode: parsed.setup?.mode ?? 'commander',
+        duelLayout: parsed.setup?.duelLayout === 'side' ? 'side' : 'faceoff',
+        startingLife: parsed.setup?.startingLife ?? 40,
+        players: parsed.setup?.players ?? [],
+        fourLayout: parsed.setup?.fourLayout === 'portrait' ? 'portrait' : 'landscape',
+      },
       settings: normalizeSettings(parsed.settings),
       frames: frames as GameRecord['frames'],
       cursor,
