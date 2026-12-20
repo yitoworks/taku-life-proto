@@ -7,7 +7,7 @@ import {
   modeForCount,
   orderedSeats,
 } from '../game/layout'
-import type { DuelLayout, GameRecord, GameSetup, Settings } from '../types'
+import type { DuelLayout, FourLayout, GameRecord, GameSetup, Settings } from '../types'
 import { SEAT_THEMES } from '../types'
 import { HubEmblem } from './HubEmblem'
 import { RotatedSeat } from './RotatedSeat'
@@ -31,15 +31,22 @@ function nextThemeId(themeId: string): string {
 
 const DEFAULT_THEME_IDS = SEAT_THEMES.map((theme) => theme.id)
 
-function buildSetup(count: number, layout: DuelLayout, life: number, themeIds: string[]): GameSetup {
+function buildSetup(
+  count: number,
+  layout: DuelLayout,
+  fourLayout: FourLayout,
+  life: number,
+  themeIds: string[],
+): GameSetup {
   const mode = modeForCount(count)
   const next = defaultSetup(mode, count)
   next.duelLayout = layout
+  next.fourLayout = fourLayout
   next.startingLife = life
   next.players = next.players.map((player, index) => ({
     ...player,
     themeId: themeIds[index] ?? player.themeId,
-    rotation: defaultRotation(mode, layout, index, count),
+    rotation: defaultRotation(mode, layout, index, count, fourLayout),
   }))
   return next
 }
@@ -47,9 +54,12 @@ function buildSetup(count: number, layout: DuelLayout, life: number, themeIds: s
 export function SetupScreen({ saved, settings, onStart, onResume, onOpenSettings }: SetupScreenProps) {
   const [count, setCount] = useState(4)
   const [layout, setLayout] = useState<DuelLayout>('faceoff')
+  const [fourLayout, setFourLayout] = useState<FourLayout>('landscape')
   const [life, setLife] = useState(40)
   const [themeIds, setThemeIds] = useState<string[]>(() => [...DEFAULT_THEME_IDS])
-  const [setup, setSetup] = useState<GameSetup>(() => buildSetup(4, 'faceoff', 40, DEFAULT_THEME_IDS))
+  const [setup, setSetup] = useState<GameSetup>(() =>
+    buildSetup(4, 'faceoff', 'landscape', 40, DEFAULT_THEME_IDS),
+  )
 
   const canResume = useMemo(() => !!saved && !saved.finished, [saved])
   const previewSeats = useMemo(
@@ -68,7 +78,7 @@ export function SetupScreen({ saved, settings, onStart, onResume, onOpenSettings
     setCount(nextCount)
     setLife(nextLife)
     setLayout(nextLayout)
-    setSetup(buildSetup(nextCount, nextLayout, nextLife, themeIds))
+    setSetup(buildSetup(nextCount, nextLayout, fourLayout, nextLife, themeIds))
   }
 
   const applyLife = (nextLife: number) => {
@@ -78,7 +88,12 @@ export function SetupScreen({ saved, settings, onStart, onResume, onOpenSettings
 
   const applyLayout = (nextLayout: DuelLayout) => {
     setLayout(nextLayout)
-    setSetup(buildSetup(count, nextLayout, life, themeIds))
+    setSetup(buildSetup(count, nextLayout, fourLayout, life, themeIds))
+  }
+
+  const applyFourLayout = (nextFour: FourLayout) => {
+    setFourLayout(nextFour)
+    setSetup(buildSetup(count, layout, nextFour, life, themeIds))
   }
 
   const cycleSeatColor = (index: number) => {
@@ -184,6 +199,25 @@ export function SetupScreen({ saved, settings, onStart, onResume, onOpenSettings
             </button>
           </div>
         ) : null}
+
+        {count === 4 ? (
+          <div className="setup-pills layout-pills" role="group" aria-label="4人の置き方">
+            <button
+              type="button"
+              className={fourLayout === 'landscape' ? 'on' : ''}
+              onClick={() => applyFourLayout('landscape')}
+            >
+              横置き（←→）
+            </button>
+            <button
+              type="button"
+              className={fourLayout === 'portrait' ? 'on' : ''}
+              onClick={() => applyFourLayout('portrait')}
+            >
+              縦置き（↑↓）
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="setup-cta">
@@ -200,6 +234,7 @@ export function SetupScreen({ saved, settings, onStart, onResume, onOpenSettings
               ...setup,
               startingLife: life,
               duelLayout: layout,
+              fourLayout,
             })
           }
         >

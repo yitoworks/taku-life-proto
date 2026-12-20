@@ -1,5 +1,6 @@
 export type GameMode = 'solo' | 'duel' | 'commander'
 export type DuelLayout = 'faceoff' | 'side'
+export type FourLayout = 'landscape' | 'portrait'
 export type Rotation = 0 | 90 | 180 | 270
 export type DayNight = 'neither' | 'day' | 'night'
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C'
@@ -106,9 +107,9 @@ export interface Snapshot {
   dayNight: DayNight
   startedAt: number
   firstPlayerId: string | null
-  activePlayerId?: string | null
-  turnNumber?: number
-  turnStartedAt?: number
+  activePlayerId: string | null
+  turnNumber: number
+  turnStartedAt: number
 }
 
 export interface Frame {
@@ -123,6 +124,7 @@ export interface Settings {
   syncCommanderDamage: boolean
   idleDim: boolean
   wakeLock: boolean
+  turnTracking: boolean
 }
 
 export interface SetupPlayer {
@@ -134,6 +136,7 @@ export interface SetupPlayer {
 export interface GameSetup {
   mode: GameMode
   duelLayout: DuelLayout
+  fourLayout: FourLayout
   startingLife: number
   players: SetupPlayer[]
 }

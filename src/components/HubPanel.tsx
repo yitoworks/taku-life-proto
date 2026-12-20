@@ -26,9 +26,22 @@ export function HubPanel({
   const snap = game.snap
   const day = snap?.dayNight ?? 'neither'
   const humor = game.settings.humor
+  const turnTracking = game.settings.turnTracking
+  const active = snap?.players.find((player) => player.id === snap.activePlayerId)
 
   return (
     <Sheet title="卓の中央" onClose={onClose}>
+      {turnTracking ? (
+        <div className="hub-turn">
+          <p>
+            ターン {snap?.turnNumber ?? 1}
+            {active ? ` · ${active.name}` : ''}
+          </p>
+          <button type="button" className="primary-btn" onClick={() => game.passTurn()}>
+            ターン送り
+          </button>
+        </div>
+      ) : null}
       <button type="button" className="hub-log-btn" onClick={onLog}>
         {logOpenLabel(humor)}
       </button>

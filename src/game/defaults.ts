@@ -1,5 +1,6 @@
 import type {
   DuelLayout,
+  FourLayout,
   GameMode,
   GameSetup,
   ManaPool,
@@ -22,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   syncCommanderDamage: true,
   idleDim: true,
   wakeLock: true,
+  turnTracking: false,
 }
 
 export function emptyMana(): ManaPool {
@@ -30,15 +32,17 @@ export function emptyMana(): ManaPool {
 
 export function defaultSetup(mode: GameMode = 'commander', count = 4): GameSetup {
   const duelLayout: DuelLayout = 'faceoff'
+  const fourLayout: FourLayout = 'landscape'
   const playerCount = mode === 'solo' ? 1 : mode === 'duel' ? 2 : count
   const players: SetupPlayer[] = Array.from({ length: playerCount }, (_, i) => ({
     name: mode === 'solo' ? '自分' : `プレイヤー${i + 1}`,
     themeId: SEAT_THEMES[i % SEAT_THEMES.length].id,
-    rotation: defaultRotation(mode, duelLayout, i, playerCount),
+    rotation: defaultRotation(mode, duelLayout, i, playerCount, fourLayout),
   }))
   return {
     mode,
     duelLayout,
+    fourLayout,
     startingLife: mode === 'commander' ? 40 : 20,
     players,
   }
@@ -95,6 +99,9 @@ export function createSnapshot(setup: GameSetup, now = Date.now()): Snapshot {
     dayNight: 'neither',
     startedAt: now,
     firstPlayerId: null,
+    activePlayerId: players[0]?.id ?? null,
+    turnNumber: 1,
+    turnStartedAt: now,
   }
 }
 

@@ -71,6 +71,14 @@ export function SettingsPanel({
         />
         統率者ダメージをライフに同期
       </label>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={game.settings.turnTracking}
+          onChange={(event) => game.setSettings({ turnTracking: event.target.checked })}
+        />
+        ターン管理（主に1v1向け）
+      </label>
     </Sheet>
   )
 }

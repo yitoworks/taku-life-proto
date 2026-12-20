@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { formatTime } from '../game/ids'
+import { timeWalkConfirmLabel } from '../game/labels'
 import { layoutClass, orderedSeats } from '../game/layout'
+import { previewSummary } from '../game/logView'
 import type { GameApi } from '../hooks/useGame'
 import { useIdle } from '../hooks/useIdle'
 import { useWakeLock } from '../hooks/useWakeLock'
@@ -25,7 +28,6 @@ type Overlay =
   | { kind: 'dice' }
   | { kind: 'first' }
   | { kind: 'settings' }
-  | { kind: 'player'; id: string }
   | { kind: 'keypad'; id: string }
   | { kind: 'attack'; attackerId: string; defenderId: string }
   | { kind: 'finish' }
@@ -78,39 +80,57 @@ export function TableScreen({ game }: { game: GameApi }) {
   const snap = game.snap!
   const record = game.record!
   const [overlay, setOverlay] = useState<Overlay>(null)
+  const [detailIds, setDetailIds] = useState<string[]>([])
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null)
   const [pickAttackerId, setPickAttackerId] = useState<string | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const dragRef = useRef<DragState | null>(null)
-  const playersRef = useRef(snap.players)
+  const previewing = previewIndex !== null
+  const previewFrame = previewing ? record.frames[previewIndex] : null
+  const viewSnap = previewFrame?.snap ?? snap
+  const playersRef = useRef(viewSnap.players)
   const wakeStatus = useWakeLock(game.settings.wakeLock)
   const targeting = !!pickAttackerId || !!drag?.dragging
-  const [idle, dismissIdle] = useIdle(game.settings.idleDim && overlay === null && !targeting, 50000)
+  const [idle, dismissIdle] = useIdle(
+    game.settings.idleDim && overlay === null && !targeting && !previewing && detailIds.length === 0,
+    50000,
+  )
 
   dragRef.current = drag
-  playersRef.current = snap.players
+  playersRef.current = viewSnap.players
 
   const seats = useMemo(
-    () => orderedSeats(snap.players, record.setup.mode, record.setup.duelLayout),
-    [snap.players, record.setup.mode, record.setup.duelLayout],
+    () => orderedSeats(viewSnap.players, record.setup.mode, record.setup.duelLayout),
+    [viewSnap.players, record.setup.mode, record.setup.duelLayout],
   )
-  const compact = snap.players.length >= 4
-  const multiplayer = snap.players.length >= 2
+  const compact = viewSnap.players.length >= 4
+  const multiplayer = viewSnap.players.length >= 2
   const keypadPlayer = overlay?.kind === 'keypad' ? snap.players.find((p) => p.id === overlay.id) : null
-  const sheetPlayer = overlay?.kind === 'player' ? snap.players.find((p) => p.id === overlay.id) : null
   const attackAttacker =
     overlay?.kind === 'attack' ? snap.players.find((p) => p.id === overlay.attackerId) : null
   const attackDefender =
     overlay?.kind === 'attack' ? snap.players.find((p) => p.id === overlay.defenderId) : null
   const pickAttacker = pickAttackerId ? snap.players.find((p) => p.id === pickAttackerId) : null
+  const turnTracking = game.settings.turnTracking && !previewing
 
   const open = (next: Overlay) => {
+    if (previewing) return
     game.flushPending()
     setPickAttackerId(null)
     setDrag(null)
     setOverlay(next)
   }
 
+  const toggleDetail = (playerId: string) => {
+    if (previewing) return
+    game.flushPending()
+    setDetailIds((current) =>
+      current.includes(playerId) ? current.filter((id) => id !== playerId) : [...current, playerId],
+    )
+  }
+
   const openAttack = (attackerId: string, defenderId: string) => {
+    if (previewing) return
     const attacker = playersRef.current.find((p) => p.id === attackerId)
     const defender = playersRef.current.find((p) => p.id === defenderId)
     if (!attacker || !defender || attacker.eliminated || defender.eliminated) return
@@ -123,6 +143,7 @@ export function TableScreen({ game }: { game: GameApi }) {
   }
 
   const beginAttackPointer = (playerId: string, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (previewing) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
     if (!event.isPrimary) return
     event.preventDefault()
@@ -224,11 +245,32 @@ export function TableScreen({ game }: { game: GameApi }) {
     setOverlay(null)
   }
 
+  const startPreview = (index: number) => {
+    game.flushPending()
+    setOverlay(null)
+    setDetailIds([])
+    setPickAttackerId(null)
+    setDrag(null)
+    setPreviewIndex(index)
+  }
+
+  const exitPreviewToLog = () => {
+    setPreviewIndex(null)
+    setOverlay({ kind: 'log' })
+  }
+
+  const confirmTimeWalk = () => {
+    if (previewIndex === null) return
+    game.rewindTo(previewIndex)
+    setPreviewIndex(null)
+    setOverlay(null)
+  }
+
   return (
     <div
-      className={`table-app players-${snap.players.length} ${record.setup.mode === 'solo' ? 'solo' : ''} ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''}`}
+      className={`table-app players-${viewSnap.players.length} ${record.setup.mode === 'solo' ? 'solo' : ''} ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''} ${previewing ? 'is-preview' : ''}`}
     >
-      {pickAttacker ? (
+      {pickAttacker && !previewing ? (
         <div className="target-banner">
           <span>{pickAttacker.name} の攻撃先をタップ</span>
           <button type="button" className="ghost-btn" onClick={() => setPickAttackerId(null)}>
@@ -237,31 +279,49 @@ export function TableScreen({ game }: { game: GameApi }) {
         </div>
       ) : null}
       <div
-        className={`table ${layoutClass(record.setup.mode, snap.players.length, record.setup.duelLayout)}`}
+        className={`table ${layoutClass(record.setup.mode, viewSnap.players.length, record.setup.duelLayout)}`}
       >
         {seats.map((player) => {
-          const pendingDelta = game.pending?.playerId === player.id ? game.pending.delta : 0
+          const livePlayer = snap.players.find((item) => item.id === player.id) ?? player
+          const pendingDelta =
+            !previewing && game.pending?.playerId === player.id ? game.pending.delta : 0
           const attackerId = pickAttackerId ?? drag?.attackerId ?? null
           const targetable =
+            !previewing &&
             !!attackerId &&
             attackerId !== player.id &&
             !player.eliminated &&
             (!!pickAttackerId || !!drag?.dragging)
+          const detailOpen = !previewing && detailIds.includes(player.id)
           return (
             <RotatedSeat key={player.id} rotation={player.rotation} playerId={player.id}>
               <PlayerTile
                 player={player}
-                displayLife={player.life + pendingDelta}
+                displayLife={previewing ? player.life : livePlayer.life + pendingDelta}
                 pendingDelta={pendingDelta}
                 humor={game.settings.humor}
                 compact={compact}
                 multiplayer={multiplayer}
-                targeting={player.id === attackerId}
+                targeting={!previewing && player.id === attackerId}
                 targetable={targetable}
-                dropHover={drag?.hoverId === player.id}
-                pickMode={!!pickAttackerId}
+                dropHover={!previewing && drag?.hoverId === player.id}
+                pickMode={!previewing && !!pickAttackerId}
+                readOnly={previewing}
+                activeTurn={turnTracking && player.id === snap.activePlayerId}
+                detailOpen={detailOpen}
+                detail={
+                  detailOpen ? (
+                    <PlayerPanel
+                      game={game}
+                      player={livePlayer}
+                      mode={record.setup.mode}
+                      onClose={() => toggleDetail(player.id)}
+                      onKeypad={() => open({ kind: 'keypad', id: player.id })}
+                    />
+                  ) : null
+                }
                 onNudge={(delta) => game.nudgeLife(player.id, delta)}
-                onOpenSheet={() => open({ kind: 'player', id: player.id })}
+                onOpenSheet={() => toggleDetail(player.id)}
                 onOpenKeypad={() => open({ kind: 'keypad', id: player.id })}
                 onHeckle={(text) => game.heckle(player.id, text)}
                 onAttackPointerDown={(event) => beginAttackPointer(player.id, event)}
@@ -274,7 +334,7 @@ export function TableScreen({ game }: { game: GameApi }) {
         })}
       </div>
 
-      {drag?.dragging ? (
+      {drag?.dragging && !previewing ? (
         <TargetingArrow
           origin={{ x: drag.originX, y: drag.originY }}
           tip={
@@ -288,17 +348,38 @@ export function TableScreen({ game }: { game: GameApi }) {
         />
       ) : null}
 
-      <button
-        type="button"
-        className={`center-hub ${record.setup.mode === 'solo' ? 'solo' : ''}`}
-        aria-label="卓の中央メニュー"
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => open({ kind: 'hub' })}
-      >
-        <HubEmblem />
-        {snap.dayNight === 'day' ? <i className="hub-sky sun" aria-hidden="true" /> : null}
-        {snap.dayNight === 'night' ? <i className="hub-sky moon" aria-hidden="true" /> : null}
-      </button>
+      {previewing ? null : (
+        <button
+          type="button"
+          className={`center-hub ${record.setup.mode === 'solo' ? 'solo' : ''}`}
+          aria-label="卓の中央メニュー"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => open({ kind: 'hub' })}
+        >
+          <HubEmblem />
+          {snap.dayNight === 'day' ? <i className="hub-sky sun" aria-hidden="true" /> : null}
+          {snap.dayNight === 'night' ? <i className="hub-sky moon" aria-hidden="true" /> : null}
+        </button>
+      )}
+
+      {previewFrame ? (
+        <div className="preview-bar" role="status">
+          <div>
+            <strong>盤面プレビュー</strong>
+            <p>
+              {previewSummary(previewFrame)} · {formatTime(previewFrame.event.at)}
+            </p>
+          </div>
+          <div className="preview-bar-actions">
+            <button type="button" className="primary-btn" onClick={confirmTimeWalk}>
+              {timeWalkConfirmLabel(game.settings.humor)}
+            </button>
+            <button type="button" className="ghost-btn" onClick={exitPreviewToLog}>
+              ログに戻る
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {overlay?.kind === 'hub' ? (
         <HubPanel
@@ -319,14 +400,12 @@ export function TableScreen({ game }: { game: GameApi }) {
         <LogPanel
           frames={record.frames}
           cursor={record.cursor}
-          humor={game.settings.humor}
+          turnTracking={game.settings.turnTracking}
           canUndo={game.canUndo}
           canRedo={game.canRedo}
           onUndo={game.undo}
           onRedo={game.redo}
-          onRewind={(index) => {
-            game.rewindTo(index)
-          }}
+          onPreview={startPreview}
           onClose={() => setOverlay(null)}
         />
       ) : null}
@@ -336,15 +415,6 @@ export function TableScreen({ game }: { game: GameApi }) {
       ) : null}
       {overlay?.kind === 'settings' ? (
         <SettingsPanel game={game} wakeStatus={wakeStatus} onClose={() => setOverlay(null)} />
-      ) : null}
-      {sheetPlayer ? (
-        <PlayerPanel
-          game={game}
-          player={sheetPlayer}
-          mode={record.setup.mode}
-          onClose={() => setOverlay(null)}
-          onKeypad={() => setOverlay({ kind: 'keypad', id: sheetPlayer.id })}
-        />
       ) : null}
       {keypadPlayer ? (
         <Keypad
