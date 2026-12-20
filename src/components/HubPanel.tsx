@@ -1,3 +1,4 @@
+import { logOpenLabel, newGameLabel } from '../game/labels'
 import type { GameApi } from '../hooks/useGame'
 import { Sheet } from './Sheet'
 
@@ -25,6 +26,7 @@ export function HubPanel({
   const snap = game.snap
   const active = snap?.players.find((p) => p.id === snap.activePlayerId)
   const day = snap?.dayNight ?? 'neither'
+  const humor = game.settings.humor
 
   return (
     <Sheet title="卓の中央" onClose={onClose}>
@@ -32,18 +34,26 @@ export function HubPanel({
         ターン {snap?.turnNumber ?? 1}
         {active ? ` · ${active.name}` : ''}
       </p>
-      <div className="hub-grid">
-        <button type="button" onClick={onLog}>
-          ログを見る
+      <button type="button" className="hub-log-btn" onClick={onLog}>
+        {logOpenLabel(humor)}
+      </button>
+      <div className="hub-history">
+        <button type="button" className="ghost-btn" disabled={!game.canUndo} onClick={game.undo}>
+          戻す
         </button>
-        <button type="button" onClick={() => game.passTurn()}>
-          ターンを渡す
+        <button type="button" className="ghost-btn" disabled={!game.canRedo} onClick={game.redo}>
+          進む
+        </button>
+      </div>
+      <div className="hub-grid">
+        <button type="button" onClick={onDice}>
+          ダイス
         </button>
         <button type="button" onClick={onFirst}>
-          先手を決める
+          先手決め
         </button>
-        <button type="button" onClick={onDice}>
-          ダイス / コイン
+        <button type="button" onClick={() => game.passTurn()}>
+          ターン送り
         </button>
         <button type="button" onClick={onSettings}>
           設定
@@ -52,7 +62,7 @@ export function HubPanel({
           試合を終える
         </button>
         <button type="button" onClick={onNewGame}>
-          新しい試合
+          {newGameLabel(humor)}
         </button>
       </div>
       <div className="seg">
@@ -72,14 +82,6 @@ export function HubPanel({
           onClick={() => game.setDayNight('night')}
         >
           夜
-        </button>
-      </div>
-      <div className="log-toolbar">
-        <button type="button" className="ghost-btn" disabled={!game.canUndo} onClick={game.undo}>
-          元に戻す
-        </button>
-        <button type="button" className="ghost-btn" disabled={!game.canRedo} onClick={game.redo}>
-          やり直す
         </button>
       </div>
     </Sheet>

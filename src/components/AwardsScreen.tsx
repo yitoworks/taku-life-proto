@@ -1,5 +1,6 @@
 import { summarizePlayer } from '../game/awards'
 import { themeOf } from '../game/defaults'
+import { newGameLabel } from '../game/labels'
 import type { Award, Frame } from '../types'
 
 interface AwardsScreenProps {
@@ -76,7 +77,7 @@ export function AwardsScreen({ frames, awards, humor, onNewGame, onBack }: Award
           卓に戻る
         </button>
         <button type="button" className="primary-btn" onClick={onNewGame}>
-          新しい試合
+          {newGameLabel(humor)}
         </button>
       </div>
     </main>

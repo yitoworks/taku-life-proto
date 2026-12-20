@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { cantLoseLabel } from '../game/labels'
 import { RING_LEVELS, roomById, SOLO_OPPONENT_ID, SPEED_HINTS, UNDERCITY_ROOMS } from '../game/mechanics'
 import type { GameApi } from '../hooks/useGame'
 import type { GameMode, Player, Rotation } from '../types'
@@ -463,7 +464,7 @@ export function PlayerPanel({ game, player, mode, onClose, onKeypad }: PlayerPan
               checked={player.cantLose}
               onChange={(event) => game.changeCantLose(player.id, event.target.checked)}
             />
-            敗北しない
+            {cantLoseLabel(game.settings.humor)}
           </label>
           <label className="field">
             敗北メッセージ

@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { attackToneOf, cycleCombatMods } from '../game/combat'
 import type { GameApi } from '../hooks/useGame'
 import { useIdle } from '../hooks/useIdle'
 import { useWakeLock } from '../hooks/useWakeLock'
-import type { CombatMods, Player } from '../types'
-import { EMPTY_COMBAT_MODS } from '../types'
+import type { Player } from '../types'
 import { AttackKeypad, type AttackDraft } from './AttackKeypad'
 import { DicePanel } from './DicePanel'
 import { FirstPlayerPanel } from './FirstPlayerPanel'
@@ -18,7 +16,6 @@ import { RotatedSeat } from './RotatedSeat'
 import { SettingsPanel } from './SettingsPanel'
 import { Sheet } from './Sheet'
 import { TargetingArrow } from './TargetingArrow'
-import { ToastHost } from './ToastHost'
 
 type Overlay =
   | { kind: 'hub' }
@@ -92,16 +89,11 @@ function validOpponentId(
   return candidate.id
 }
 
-function modsOf(map: Record<string, CombatMods>, playerId: string): CombatMods {
-  return map[playerId] ?? EMPTY_COMBAT_MODS
-}
-
 export function TableScreen({ game }: { game: GameApi }) {
   const snap = game.snap!
   const record = game.record!
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [now, setNow] = useState(() => Date.now())
-  const [combatMods, setCombatMods] = useState<Record<string, CombatMods>>({})
   const [pickAttackerId, setPickAttackerId] = useState<string | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const dragRef = useRef<DragState | null>(null)
@@ -126,7 +118,6 @@ export function TableScreen({ game }: { game: GameApi }) {
   const compact = snap.players.length >= 4
   const multiplayer = snap.players.length >= 2
   const elapsed = Math.max(0, Math.floor((now - snap.turnStartedAt) / 1000))
-  const active = snap.players.find((p) => p.id === snap.activePlayerId)
   const keypadPlayer = overlay?.kind === 'keypad' ? snap.players.find((p) => p.id === overlay.id) : null
   const sheetPlayer = overlay?.kind === 'player' ? snap.players.find((p) => p.id === overlay.id) : null
   const attackAttacker =
@@ -152,14 +143,6 @@ export function TableScreen({ game }: { game: GameApi }) {
     setDrag(null)
     dragRef.current = null
     setOverlay({ kind: 'attack', attackerId, defenderId })
-  }
-
-  const cycleMod = (playerId: string) => {
-    game.flushPending()
-    setCombatMods((prev) => {
-      const current = modsOf(prev, playerId)
-      return { ...prev, [playerId]: cycleCombatMods(current) }
-    })
   }
 
   const beginAttackPointer = (playerId: string, event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -265,8 +248,9 @@ export function TableScreen({ game }: { game: GameApi }) {
   }
 
   return (
-    <div className={`table-app ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''}`}>
-      <ToastHost toasts={game.toasts} reaction={game.reaction} />
+    <div
+      className={`table-app players-${snap.players.length} ${record.setup.mode === 'solo' ? 'solo' : ''} ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''}`}
+    >
       {pickAttacker ? (
         <div className="target-banner">
           <span>{pickAttacker.name} の攻撃先をタップ</span>
@@ -296,7 +280,6 @@ export function TableScreen({ game }: { game: GameApi }) {
                 humor={game.settings.humor}
                 compact={compact}
                 multiplayer={multiplayer}
-                combatMods={modsOf(combatMods, player.id)}
                 targeting={player.id === attackerId}
                 targetable={targetable}
                 dropHover={drag?.hoverId === player.id}
@@ -305,7 +288,6 @@ export function TableScreen({ game }: { game: GameApi }) {
                 onOpenSheet={() => open({ kind: 'player', id: player.id })}
                 onOpenKeypad={() => open({ kind: 'keypad', id: player.id })}
                 onHeckle={(text) => game.heckle(player.id, text)}
-                onCycleMod={() => cycleMod(player.id)}
                 onAttackPointerDown={(event) => beginAttackPointer(player.id, event)}
                 onPickTarget={() => {
                   if (pickAttackerId) openAttack(pickAttackerId, player.id)
@@ -325,28 +307,30 @@ export function TableScreen({ game }: { game: GameApi }) {
               y: drag.y,
             }
           }
-          tone={attackToneOf(modsOf(combatMods, drag.attackerId))}
+          tone="none"
           locked={!!drag.hoverId}
         />
       ) : null}
 
-      <div className="dock">
-        <button type="button" className="dock-btn" disabled={!game.canUndo} onClick={game.undo}>
-          戻す
-        </button>
-        <button type="button" className="hub-btn" onClick={() => open({ kind: 'hub' })}>
-          <strong>卓</strong>
-          <span>
-            T{snap.turnNumber}
-            {active ? ` · ${active.name}` : ''}
-            {game.settings.timerEnabled ? ` · ${elapsed}s` : ''}
-            {snap.dayNight === 'day' ? ' · 昼' : snap.dayNight === 'night' ? ' · 夜' : ''}
-          </span>
-        </button>
-        <button type="button" className="dock-btn" disabled={!game.canRedo} onClick={game.redo}>
-          進む
-        </button>
-      </div>
+      <button
+        type="button"
+        className={`center-hub ${record.setup.mode === 'solo' ? 'solo' : ''}`}
+        aria-label="卓の中央メニュー"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => open({ kind: 'hub' })}
+      >
+        <span className="hub-emblem" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+        <small>
+          T{snap.turnNumber}
+          {game.settings.timerEnabled ? ` · ${elapsed}s` : ''}
+          {snap.dayNight === 'day' ? ' · 昼' : snap.dayNight === 'night' ? ' · 夜' : ''}
+        </small>
+      </button>
 
       {overlay?.kind === 'hub' ? (
         <HubPanel
@@ -367,6 +351,7 @@ export function TableScreen({ game }: { game: GameApi }) {
         <LogPanel
           frames={record.frames}
           cursor={record.cursor}
+          humor={game.settings.humor}
           canUndo={game.canUndo}
           canRedo={game.canRedo}
           onUndo={game.undo}
@@ -412,7 +397,6 @@ export function TableScreen({ game }: { game: GameApi }) {
         <AttackKeypad
           attacker={attackAttacker}
           defender={attackDefender}
-          initialMods={modsOf(combatMods, attackAttacker.id)}
           onCancel={() => setOverlay(null)}
           onConfirm={confirmAttack}
         />
