@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-type KeypadMode = 'set' | 'minus' | 'plus'
+type Op = '+' | '−' | '×' | '÷'
+type Token = { kind: 'num'; value: string } | { kind: 'op'; value: Op }
 
 interface KeypadProps {
   playerName: string
@@ -10,43 +11,198 @@ interface KeypadProps {
   onDelta: (delta: number) => void
 }
 
-const MODES: { id: KeypadMode; label: string }[] = [
-  { id: 'set', label: '＝ 直接セット' },
-  { id: 'minus', label: '− 減らす' },
-  { id: 'plus', label: '+ 増やす' },
-]
+interface EvalResult {
+  value: number | null
+  invalid: boolean
+}
+
+const MAX_DIGITS = 6
+const MAX_TOKENS = 16
+
+function isOp(token: Token | undefined): token is { kind: 'op'; value: Op } {
+  return token?.kind === 'op'
+}
+
+function isNum(token: Token | undefined): token is { kind: 'num'; value: string } {
+  return token?.kind === 'num'
+}
+
+function applyOp(left: number, op: Op, right: number): number | null {
+  if (op === '+') return left + right
+  if (op === '−') return left - right
+  if (op === '×') return left * right
+  if (right === 0) return null
+  return Math.trunc(left / right)
+}
+
+function evaluate(tokens: Token[]): EvalResult {
+  if (tokens.length === 0) return { value: null, invalid: false }
+
+  const usable = isOp(tokens[tokens.length - 1]) ? tokens.slice(0, -1) : tokens
+  if (usable.length === 0 || usable.length % 2 === 0) return { value: null, invalid: false }
+
+  const values: number[] = []
+  const ops: Op[] = []
+  for (let i = 0; i < usable.length; i += 1) {
+    const token = usable[i]
+    if (i % 2 === 0) {
+      if (!isNum(token) || token.value === '') return { value: null, invalid: true }
+      values.push(Number(token.value))
+    } else if (isOp(token)) {
+      ops.push(token.value)
+    } else {
+      return { value: null, invalid: true }
+    }
+  }
+
+  const reducedValues = [values[0]]
+  const reducedOps: Op[] = []
+  for (let i = 0; i < ops.length; i += 1) {
+    const op = ops[i]
+    const right = values[i + 1]
+    if (op === '×' || op === '÷') {
+      const next = applyOp(reducedValues[reducedValues.length - 1], op, right)
+      if (next === null) return { value: null, invalid: true }
+      reducedValues[reducedValues.length - 1] = next
+    } else {
+      reducedOps.push(op)
+      reducedValues.push(right)
+    }
+  }
+
+  let result = reducedValues[0]
+  for (let i = 0; i < reducedOps.length; i += 1) {
+    const next = applyOp(result, reducedOps[i], reducedValues[i + 1])
+    if (next === null) return { value: null, invalid: true }
+    result = next
+  }
+  return { value: result, invalid: false }
+}
+
+function formatExpr(tokens: Token[]): string {
+  return tokens.map((token) => (token.kind === 'op' ? ` ${token.value} ` : token.value)).join('')
+}
+
+function appendDigit(tokens: Token[], digit: string): Token[] {
+  const last = tokens[tokens.length - 1]
+  if (isNum(last)) {
+    const next = `${last.value}${digit}`.replace(/^0+(?=\d)/, '').slice(0, MAX_DIGITS)
+    return [...tokens.slice(0, -1), { kind: 'num', value: next }]
+  }
+  if (tokens.length >= MAX_TOKENS) return tokens
+  return [...tokens, { kind: 'num', value: digit }]
+}
 
 export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: KeypadProps) {
-  const [mode, setMode] = useState<KeypadMode>('set')
-  const [raw, setRaw] = useState('')
+  const [tokens, setTokens] = useState<Token[]>([])
+  const [fromCurrent, setFromCurrent] = useState(false)
 
-  const parsed = raw === '' ? null : Number(raw)
-  const sign = mode === 'plus' ? 1 : mode === 'minus' ? -1 : 0
-  const preview =
-    parsed === null ? currentLife : mode === 'set' ? parsed : currentLife + sign * parsed
-  const emptySet = mode === 'set' && raw === ''
-  const signGlyph = mode === 'minus' ? '−' : mode === 'plus' ? '+' : ''
+  const empty = tokens.length === 0
+  const endsWithOp = isOp(tokens[tokens.length - 1])
+  const evaluated = useMemo(() => evaluate(tokens), [tokens])
+  const complete = !empty && !endsWithOp && !evaluated.invalid && evaluated.value !== null
+  const preview = complete && evaluated.value !== null ? evaluated.value : currentLife
+  const expr = formatExpr(tokens)
+  const singleNumber = tokens.length === 1 && isNum(tokens[0])
 
-  const push = (digit: string) => {
-    setRaw((prev) => {
-      const next = `${prev}${digit}`.replace(/^0+(?=\d)/, '')
-      return next.slice(0, 6)
+  const reset = () => {
+    setTokens([])
+    setFromCurrent(false)
+  }
+
+  const pushDigit = (digit: string) => {
+    setTokens((prev) => appendDigit(prev, digit))
+  }
+
+  const pushOp = (op: Op) => {
+    if (tokens.length === 0) {
+      setFromCurrent(true)
+      setTokens([
+        { kind: 'num', value: String(currentLife) },
+        { kind: 'op', value: op },
+      ])
+      return
+    }
+    setTokens((prev) => {
+      if (isOp(prev[prev.length - 1])) {
+        return [...prev.slice(0, -1), { kind: 'op', value: op }]
+      }
+      if (prev.length >= MAX_TOKENS) return prev
+      return [...prev, { kind: 'op', value: op }]
     })
   }
 
+  const backspace = () => {
+    if (tokens.length === 0) return
+    const last = tokens[tokens.length - 1]
+    let next = tokens
+    if (isOp(last)) next = tokens.slice(0, -1)
+    else if (last.value.length > 1) {
+      next = [...tokens.slice(0, -1), { kind: 'num', value: last.value.slice(0, -1) }]
+    } else next = tokens.slice(0, -1)
+
+    if ((fromCurrent && next.length <= 1) || next.length === 0) {
+      reset()
+      return
+    }
+    setTokens(next)
+  }
+
   const confirm = () => {
-    if (parsed === null) return
-    if (mode === 'set') onSet(parsed)
-    else onDelta(sign * parsed)
+    if (!complete || evaluated.value === null) return
+    if (fromCurrent) onDelta(evaluated.value - currentLife)
+    else onSet(evaluated.value)
   }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel()
+      if (event.key === 'Escape') {
+        onCancel()
+        return
+      }
+      if (event.key >= '0' && event.key <= '9') {
+        event.preventDefault()
+        pushDigit(event.key)
+        return
+      }
+      if (event.key === '+') {
+        event.preventDefault()
+        pushOp('+')
+        return
+      }
+      if (event.key === '-' || event.key === '−') {
+        event.preventDefault()
+        pushOp('−')
+        return
+      }
+      if (event.key === '*' || event.key === 'x' || event.key === '×') {
+        event.preventDefault()
+        pushOp('×')
+        return
+      }
+      if (event.key === '/' || event.key === '÷') {
+        event.preventDefault()
+        pushOp('÷')
+        return
+      }
+      if (event.key === 'Backspace') {
+        event.preventDefault()
+        backspace()
+        return
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        confirm()
+        return
+      }
+      if (event.key === 'c' || event.key === 'C') {
+        event.preventDefault()
+        reset()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
+  })
 
   return (
     <div className="sheet-root" role="dialog" aria-modal="true" aria-label="ライフ入力">
@@ -60,71 +216,63 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
         </header>
         <div className="sheet-body">
           <div className="keypad-hero" aria-live="polite">
-            <div className={`keypad-entry ${emptySet ? 'awaiting' : ''}`}>
-              {emptySet ? (
-                <>
-                  <span className="keypad-from">{currentLife}</span>
-                  <span className="keypad-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </>
+            <div
+              className={`keypad-input calc ${empty ? 'awaiting' : ''} ${evaluated.invalid ? 'invalid' : ''}`}
+              role="textbox"
+              aria-readonly="true"
+              aria-label={empty ? `現在のライフ ${currentLife}` : `入力中 ${expr}`}
+            >
+              {empty ? <span className="keypad-placeholder">{currentLife}</span> : null}
+              {!empty ? (
+                <strong className={`keypad-hero-value ${singleNumber ? '' : 'expr'}`}>{expr}</strong>
               ) : null}
-              <div
-                className={`keypad-input ${mode}`}
-                role="textbox"
-                aria-readonly="true"
-                aria-label={
-                  mode === 'set'
-                    ? raw
-                      ? `入力中のライフ ${raw}`
-                      : `新しいライフを入力`
-                    : raw
-                      ? `入力中 ${signGlyph}${raw}`
-                      : `${mode === 'minus' ? '減らす' : '増やす'}量を入力`
-                }
-              >
-                {signGlyph ? <span className="keypad-sign">{signGlyph}</span> : null}
-                {raw ? <strong className="keypad-hero-value">{raw}</strong> : null}
-                <span className="keypad-caret" aria-hidden="true" />
-              </div>
+              <span className="keypad-caret" aria-hidden="true" />
             </div>
             <div className="keypad-subreadout">
               <span>
-                {playerName}：{currentLife} → {preview}
+                {playerName}：{currentLife} → {evaluated.invalid ? '—' : preview}
               </span>
             </div>
           </div>
-          <div className="keypad-mode" role="tablist" aria-label="入力モード">
-            {MODES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={mode === item.id}
-                className={`${mode === item.id ? 'on' : ''} ${item.id}`}
-                onClick={() => setMode(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <div className="keypad-grid">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
-              <button key={digit} type="button" onClick={() => push(digit)}>
+          <div className="keypad-calc">
+            {['7', '8', '9'].map((digit) => (
+              <button key={digit} type="button" onClick={() => pushDigit(digit)}>
                 {digit}
               </button>
             ))}
-            <button type="button" onClick={() => setRaw('')}>
+            <button type="button" className="op" onClick={() => pushOp('÷')}>
+              ÷
+            </button>
+            {['4', '5', '6'].map((digit) => (
+              <button key={digit} type="button" onClick={() => pushDigit(digit)}>
+                {digit}
+              </button>
+            ))}
+            <button type="button" className="op" onClick={() => pushOp('×')}>
+              ×
+            </button>
+            {['1', '2', '3'].map((digit) => (
+              <button key={digit} type="button" onClick={() => pushDigit(digit)}>
+                {digit}
+              </button>
+            ))}
+            <button type="button" className="op" onClick={() => pushOp('−')}>
+              −
+            </button>
+            <button type="button" onClick={reset}>
               C
             </button>
-            <button type="button" onClick={() => push('0')}>
+            <button type="button" onClick={() => pushDigit('0')}>
               0
             </button>
-            <button type="button" onClick={() => setRaw((prev) => prev.slice(0, -1))}>
+            <button type="button" onClick={backspace}>
               ⌫
             </button>
+            <button type="button" className="op" onClick={() => pushOp('+')}>
+              +
+            </button>
           </div>
-          <button type="button" className="primary-btn" disabled={parsed === null} onClick={confirm}>
+          <button type="button" className="primary-btn" disabled={!complete} onClick={confirm}>
             ログに残して確定
           </button>
         </div>
