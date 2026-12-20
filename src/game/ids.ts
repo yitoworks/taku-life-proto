@@ -16,7 +16,8 @@ export function formatTime(at: number): string {
 
 export function formatDelta(delta: number): string {
   if (delta > 0) return `+${delta}`
-  return `${delta}`
+  if (delta < 0) return `−${Math.abs(delta)}`
+  return '0'
 }
 
 export function signedLife(n: number): string {

@@ -51,6 +51,9 @@ export function computeAwards(frames: Frame[]): Award[] {
     if (ev.kind === 'commander_damage' && ev.delta && ev.delta > 0 && ev.relatedId) {
       cmdrDealt.set(ev.relatedId, (cmdrDealt.get(ev.relatedId) ?? 0) + ev.delta)
     }
+    if (ev.kind === 'attack' && ev.delta && ev.delta > 0 && ev.playerId && ev.detail?.includes('統率')) {
+      cmdrDealt.set(ev.playerId, (cmdrDealt.get(ev.playerId) ?? 0) + ev.delta)
+    }
     if (ev.kind === 'turn' && ev.playerId && ev.delta) {
       longestTurn.set(ev.playerId, Math.max(longestTurn.get(ev.playerId) ?? 0, ev.delta))
     }

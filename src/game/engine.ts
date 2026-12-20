@@ -105,7 +105,7 @@ export function applyLife(base: Snapshot, playerId: string, delta: number): Comm
   const before = player.life
   player.life = before + delta
   const events = [
-    event(snap, 'life', `${player.name} のライフ ${formatDelta(delta)} → ${player.life}`, {
+    event(snap, 'life', `${player.name} ${formatDelta(delta)} (${before} → ${player.life})`, {
       playerId,
       playerName: player.name,
       delta,
@@ -134,6 +134,95 @@ export function applyLifeSet(base: Snapshot, playerId: string, nextLife: number)
     }),
   ]
   return finish(snap, events)
+}
+
+export interface AttackInput {
+  attackerId: string
+  defenderId: string
+  amount: number
+  commander: boolean
+  lifelink: boolean
+  infect: boolean
+  partnerSlot: 'primary' | 'partner'
+  stealMonarch: boolean
+  stealInitiative: boolean
+}
+
+function finishAtomic(snap: Snapshot, events: LogEvent[]): CommitResult {
+  const elimEvents: LogEvent[] = []
+  applyElimination(snap, elimEvents)
+  if (events.length === 1 && elimEvents.length > 0) {
+    const extra = elimEvents.map((item) => item.summary).join(' · ')
+    events[0] = {
+      ...events[0],
+      summary: `${events[0].summary} · ${extra}`,
+      detail: [events[0].detail, extra].filter(Boolean).join(' · '),
+    }
+    return { snap, events }
+  }
+  events.push(...elimEvents)
+  return { snap, events }
+}
+
+export function applyAttack(base: Snapshot, input: AttackInput): CommitResult {
+  const snap = cloneSnapshot(base)
+  const attacker = playerOf(snap, input.attackerId)
+  const defender = playerOf(snap, input.defenderId)
+  const amount = Math.max(0, Math.floor(input.amount))
+  if (
+    amount <= 0 ||
+    attacker.eliminated ||
+    defender.eliminated ||
+    attacker.id === defender.id
+  ) {
+    return { snap: base, events: [] }
+  }
+
+  const tags: string[] = []
+  if (input.commander) {
+    const track = defender.commanderDamage[attacker.id] ?? { primary: 0, partner: 0 }
+    const slot = input.partnerSlot === 'partner' && attacker.partners ? 'partner' : 'primary'
+    track[slot] = Math.max(0, track[slot] + amount)
+    defender.commanderDamage[attacker.id] = track
+    tags.push(slot === 'partner' ? '統率（パートナー）' : '統率')
+  }
+
+  if (input.infect) {
+    defender.poison = Math.max(0, Math.min(99, defender.poison + amount))
+    tags.push('毒')
+  } else {
+    defender.life -= amount
+  }
+
+  if (input.lifelink) {
+    attacker.life += amount
+    tags.push('絆魂')
+  }
+
+  if (input.stealMonarch && defender.monarch) {
+    for (const player of snap.players) player.monarch = false
+    attacker.monarch = true
+    tags.push('統治者奪取')
+  }
+  if (input.stealInitiative && defender.initiative) {
+    for (const player of snap.players) player.initiative = false
+    attacker.initiative = true
+    tags.push('イニシアチブ奪取')
+  }
+
+  const tagText = tags.length > 0 ? `（${tags.join('・')}）` : ''
+  const events: LogEvent[] = [
+    event(snap, 'attack', `${attacker.name} → ${defender.name} に ${amount}点${tagText}`, {
+      playerId: attacker.id,
+      playerName: attacker.name,
+      relatedId: defender.id,
+      delta: amount,
+      before: defender.life + (input.infect ? 0 : amount),
+      after: defender.life,
+      detail: tags.join('・') || '戦闘ダメージ',
+    }),
+  ]
+  return finishAtomic(snap, events)
 }
 
 export function applyCommanderDamage(

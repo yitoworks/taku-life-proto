@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { GameApi } from '../hooks/useGame'
 import { useIdle } from '../hooks/useIdle'
 import { useWakeLock } from '../hooks/useWakeLock'
-import type { Player } from '../types'
+import type { CombatMods, Player } from '../types'
+import { EMPTY_COMBAT_MODS } from '../types'
+import { AttackKeypad, type AttackDraft } from './AttackKeypad'
 import { DicePanel } from './DicePanel'
 import { FirstPlayerPanel } from './FirstPlayerPanel'
 import { HubPanel } from './HubPanel'
@@ -24,8 +26,20 @@ type Overlay =
   | { kind: 'settings' }
   | { kind: 'player'; id: string }
   | { kind: 'keypad'; id: string }
+  | { kind: 'attack'; attackerId: string; defenderId: string }
   | { kind: 'finish' }
   | null
+
+interface DragState {
+  attackerId: string
+  pointerId: number
+  startX: number
+  startY: number
+  x: number
+  y: number
+  dragging: boolean
+  hoverId: string | null
+}
 
 function layoutClass(mode: string, count: number, duelLayout: string): string {
   if (mode === 'solo') return 'layout-solo'
@@ -44,13 +58,37 @@ function orderedPlayers(players: Player[], mode: string, duelLayout: string): Pl
   return [...players.slice(half), ...players.slice(0, half)]
 }
 
+function playerIdFromPoint(x: number, y: number): string | null {
+  const stack = document.elementsFromPoint(x, y)
+  for (const node of stack) {
+    if (!(node instanceof Element)) continue
+    const host = node.closest('[data-player-id]')
+    const id = host?.getAttribute('data-player-id')
+    if (id) return id
+  }
+  return null
+}
+
+function modsOf(map: Record<string, CombatMods>, playerId: string): CombatMods {
+  return map[playerId] ?? EMPTY_COMBAT_MODS
+}
+
 export function TableScreen({ game }: { game: GameApi }) {
   const snap = game.snap!
   const record = game.record!
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [now, setNow] = useState(() => Date.now())
+  const [combatMods, setCombatMods] = useState<Record<string, CombatMods>>({})
+  const [pickAttackerId, setPickAttackerId] = useState<string | null>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const dragRef = useRef<DragState | null>(null)
+  const playersRef = useRef(snap.players)
   const wakeStatus = useWakeLock(game.settings.wakeLock)
-  const [idle, dismissIdle] = useIdle(game.settings.idleDim && overlay === null, 50000)
+  const targeting = !!pickAttackerId || !!drag?.dragging
+  const [idle, dismissIdle] = useIdle(game.settings.idleDim && overlay === null && !targeting, 50000)
+
+  dragRef.current = drag
+  playersRef.current = snap.players
 
   useEffect(() => {
     if (!game.settings.timerEnabled) return
@@ -63,26 +101,155 @@ export function TableScreen({ game }: { game: GameApi }) {
     [snap.players, record.setup.mode, record.setup.duelLayout],
   )
   const compact = snap.players.length >= 4
+  const multiplayer = snap.players.length >= 2
   const elapsed = Math.max(0, Math.floor((now - snap.turnStartedAt) / 1000))
   const active = snap.players.find((p) => p.id === snap.activePlayerId)
   const keypadPlayer = overlay?.kind === 'keypad' ? snap.players.find((p) => p.id === overlay.id) : null
   const sheetPlayer = overlay?.kind === 'player' ? snap.players.find((p) => p.id === overlay.id) : null
+  const attackAttacker =
+    overlay?.kind === 'attack' ? snap.players.find((p) => p.id === overlay.attackerId) : null
+  const attackDefender =
+    overlay?.kind === 'attack' ? snap.players.find((p) => p.id === overlay.defenderId) : null
+  const pickAttacker = pickAttackerId ? snap.players.find((p) => p.id === pickAttackerId) : null
 
   const open = (next: Overlay) => {
     game.flushPending()
+    setPickAttackerId(null)
+    setDrag(null)
     setOverlay(next)
   }
 
+  const openAttack = (attackerId: string, defenderId: string) => {
+    const attacker = playersRef.current.find((p) => p.id === attackerId)
+    const defender = playersRef.current.find((p) => p.id === defenderId)
+    if (!attacker || !defender || attacker.eliminated || defender.eliminated) return
+    if (attacker.id === defender.id) return
+    game.flushPending()
+    setPickAttackerId(null)
+    setDrag(null)
+    dragRef.current = null
+    setOverlay({ kind: 'attack', attackerId, defenderId })
+  }
+
+  const toggleMod = (playerId: string, key: keyof CombatMods) => {
+    game.flushPending()
+    setCombatMods((prev) => {
+      const current = modsOf(prev, playerId)
+      return { ...prev, [playerId]: { ...current, [key]: !current[key] } }
+    })
+  }
+
+  const beginAttackPointer = (playerId: string, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (!event.isPrimary) return
+    event.preventDefault()
+    event.stopPropagation()
+    game.flushPending()
+    const next: DragState = {
+      attackerId: playerId,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      dragging: false,
+      hoverId: null,
+    }
+    dragRef.current = next
+    setDrag(next)
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const live = dragRef.current
+      if (!live || moveEvent.pointerId !== live.pointerId) return
+      const dx = moveEvent.clientX - live.startX
+      const dy = moveEvent.clientY - live.startY
+      const dragging = live.dragging || Math.hypot(dx, dy) > 12
+      const hoverId = dragging ? playerIdFromPoint(moveEvent.clientX, moveEvent.clientY) : null
+      const updated: DragState = {
+        ...live,
+        x: moveEvent.clientX,
+        y: moveEvent.clientY,
+        dragging,
+        hoverId: hoverId && hoverId !== live.attackerId ? hoverId : null,
+      }
+      dragRef.current = updated
+      setDrag(updated)
+    }
+
+    const stop = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+    }
+
+    const onUp = (upEvent: PointerEvent) => {
+      const live = dragRef.current
+      if (!live || upEvent.pointerId !== live.pointerId) return
+      stop()
+      const hoverId = live.dragging ? playerIdFromPoint(upEvent.clientX, upEvent.clientY) : null
+      const attackerId = live.attackerId
+      setDrag(null)
+      dragRef.current = null
+      if (live.dragging) {
+        if (hoverId && hoverId !== attackerId) openAttack(attackerId, hoverId)
+        return
+      }
+      setPickAttackerId((current) => (current === attackerId ? null : attackerId))
+    }
+
+    const onCancel = (cancelEvent: PointerEvent) => {
+      const live = dragRef.current
+      if (!live || cancelEvent.pointerId !== live.pointerId) return
+      stop()
+      setDrag(null)
+      dragRef.current = null
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+  }
+
+  const confirmAttack = (draft: AttackDraft) => {
+    if (overlay?.kind !== 'attack') return
+    game.applyAttack({
+      attackerId: overlay.attackerId,
+      defenderId: overlay.defenderId,
+      amount: draft.amount,
+      commander: draft.commander,
+      lifelink: draft.lifelink,
+      infect: draft.infect,
+      partnerSlot: draft.partnerSlot,
+      stealMonarch: draft.stealMonarch,
+      stealInitiative: draft.stealInitiative,
+    })
+    setOverlay(null)
+  }
+
   return (
-    <div className={`table-app ${game.settings.dim ? 'dim' : ''}`}>
+    <div className={`table-app ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''}`}>
       <ToastHost toasts={game.toasts} reaction={game.reaction} />
+      {pickAttacker ? (
+        <div className="target-banner">
+          <span>{pickAttacker.name} の攻撃先をタップ</span>
+          <button type="button" className="ghost-btn" onClick={() => setPickAttackerId(null)}>
+            キャンセル
+          </button>
+        </div>
+      ) : null}
       <div
         className={`table ${layoutClass(record.setup.mode, snap.players.length, record.setup.duelLayout)}`}
       >
         {seats.map((player) => {
           const pendingDelta = game.pending?.playerId === player.id ? game.pending.delta : 0
+          const attackerId = pickAttackerId ?? drag?.attackerId ?? null
+          const targetable =
+            !!attackerId &&
+            attackerId !== player.id &&
+            !player.eliminated &&
+            (!!pickAttackerId || !!drag?.dragging)
           return (
-            <RotatedSeat key={player.id} rotation={player.rotation}>
+            <RotatedSeat key={player.id} rotation={player.rotation} playerId={player.id}>
               <PlayerTile
                 player={player}
                 displayLife={player.life + pendingDelta}
@@ -90,15 +257,43 @@ export function TableScreen({ game }: { game: GameApi }) {
                 active={player.id === snap.activePlayerId}
                 humor={game.settings.humor}
                 compact={compact}
-                onNudge={(delta, held) => game.nudgeLife(player.id, delta, held)}
+                multiplayer={multiplayer}
+                combatMods={modsOf(combatMods, player.id)}
+                targeting={player.id === attackerId}
+                targetable={targetable}
+                dropHover={drag?.hoverId === player.id}
+                pickMode={!!pickAttackerId}
+                onNudge={(delta) => game.nudgeLife(player.id, delta)}
                 onOpenSheet={() => open({ kind: 'player', id: player.id })}
                 onOpenKeypad={() => open({ kind: 'keypad', id: player.id })}
                 onHeckle={(text) => game.heckle(player.id, text)}
+                onToggleMod={(key) => toggleMod(player.id, key)}
+                onAttackPointerDown={(event) => beginAttackPointer(player.id, event)}
+                onPickTarget={() => {
+                  if (pickAttackerId) openAttack(pickAttackerId, player.id)
+                }}
               />
             </RotatedSeat>
           )
         })}
       </div>
+
+      {drag?.dragging ? (
+        <svg className="attack-drag-layer" aria-hidden="true">
+          <line
+            x1={drag.startX}
+            y1={drag.startY}
+            x2={drag.x}
+            y2={drag.y}
+            className="attack-drag-line"
+          />
+        </svg>
+      ) : null}
+      {drag?.dragging ? (
+        <div className="attack-ghost" style={{ left: drag.x, top: drag.y }}>
+          ⚔️ 攻撃
+        </div>
+      ) : null}
 
       <div className="dock">
         <button type="button" className="dock-btn" disabled={!game.canUndo} onClick={game.undo}>
@@ -176,6 +371,15 @@ export function TableScreen({ game }: { game: GameApi }) {
             game.applyLifeDelta(keypadPlayer.id, delta)
             setOverlay(null)
           }}
+        />
+      ) : null}
+      {attackAttacker && attackDefender ? (
+        <AttackKeypad
+          attacker={attackAttacker}
+          defender={attackDefender}
+          initialMods={modsOf(combatMods, attackAttacker.id)}
+          onCancel={() => setOverlay(null)}
+          onConfirm={confirmAttack}
         />
       ) : null}
       {overlay?.kind === 'finish' ? (

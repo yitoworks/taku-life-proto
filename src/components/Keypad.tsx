@@ -9,7 +9,7 @@ interface KeypadProps {
 }
 
 export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: KeypadProps) {
-  const [mode, setMode] = useState<'set' | 'delta'>('set')
+  const [mode, setMode] = useState<'set' | 'delta'>('delta')
   const [raw, setRaw] = useState('')
   const [sign, setSign] = useState<1 | -1>(-1)
 
@@ -43,7 +43,7 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
   }, [onCancel])
 
   return (
-    <div className="sheet-root" role="dialog" aria-modal="true" aria-label="ライフ直接入力">
+    <div className="sheet-root" role="dialog" aria-modal="true" aria-label="ライフ入力">
       <button type="button" className="sheet-backdrop" aria-label="閉じる" onClick={onCancel} />
       <div className="sheet-panel keypad-panel">
         <header className="sheet-head">
@@ -54,24 +54,44 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
         </header>
         <div className="sheet-body">
           <div className="seg">
-            <button type="button" className={mode === 'set' ? 'on' : ''} onClick={() => setMode('set')}>
-              直接セット
-            </button>
             <button
               type="button"
               className={mode === 'delta' ? 'on' : ''}
               onClick={() => setMode('delta')}
             >
-              大きな差分
+              差分
+            </button>
+            <button type="button" className={mode === 'set' ? 'on' : ''} onClick={() => setMode('set')}>
+              現在ライフを直接セット
             </button>
           </div>
+          {mode === 'delta' ? (
+            <div className="sign-switch" role="group" aria-label="差分の符号">
+              <button
+                type="button"
+                className={sign < 0 ? 'on minus' : ''}
+                onClick={() => setSign(-1)}
+              >
+                − 減らす
+              </button>
+              <button
+                type="button"
+                className={sign > 0 ? 'on plus' : ''}
+                onClick={() => setSign(1)}
+              >
+                + 増やす
+              </button>
+            </div>
+          ) : null}
           <div className="keypad-readout">
             <span>いま {currentLife}</span>
             <strong>
               {mode === 'delta' ? (sign < 0 ? '−' : '+') : ''}
               {raw || '—'}
             </strong>
-            <span>結果 {preview}</span>
+            <span>
+              いま {currentLife} → 結果 {preview}
+            </span>
           </div>
           <div className="keypad-grid">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
@@ -79,12 +99,8 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
                 {digit}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setSign((s) => (s === 1 ? -1 : 1))}
-              disabled={mode !== 'delta'}
-            >
-              ±
+            <button type="button" onClick={() => setRaw('')}>
+              C
             </button>
             <button type="button" onClick={() => push('0')}>
               0

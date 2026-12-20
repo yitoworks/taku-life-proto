@@ -48,6 +48,7 @@ export function LogPanel({
               {frame.event.detail &&
               frame.event.kind !== 'life' &&
               frame.event.kind !== 'commander_damage' &&
+              frame.event.kind !== 'attack' &&
               frame.event.kind !== 'elimination' ? (
                 <small>{frame.event.detail}</small>
               ) : null}

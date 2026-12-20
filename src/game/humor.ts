@@ -49,6 +49,26 @@ export function quipsForCommit(
       }
     }
 
+    if (ev.kind === 'attack' && ev.relatedId) {
+      const defender = after.players.find((p) => p.id === ev.relatedId)
+      const prev = before.players.find((p) => p.id === ev.relatedId)
+      if (defender && prev) {
+        const peak = maxCommanderDamage(defender)
+        const prevPeak = maxCommanderDamage(prev)
+        if (peak >= 21 && prevPeak < 21) {
+          quips.push(toast(`${defender.name}、統率者ダメージ21。これはもう伝説です`, 'lethal'))
+        } else if (peak >= 18 && prevPeak < 18) {
+          quips.push(toast(`${defender.name} の統率者ダメージが ${peak}。あと${21 - peak}でおしまい`, 'warn'))
+        }
+        if (defender.poison >= 8 && defender.poison < 10 && prev.poison < 8) {
+          quips.push(toast(`${defender.name} の毒が ${defender.poison}。あと${10 - defender.poison}で退場です`, 'warn'))
+        }
+        if (defender.poison >= 10 && prev.poison < 10) {
+          quips.push(toast(`${defender.name}、毒10。静かに手が止まりました`, 'lethal'))
+        }
+      }
+    }
+
     if (ev.kind === 'counter' && ev.detail === '毒' && ev.after !== undefined && ev.playerId) {
       const player = after.players.find((p) => p.id === ev.playerId)
       if (player && ev.after >= 8 && ev.after < 10) {
@@ -61,6 +81,16 @@ export function quipsForCommit(
 
     if (ev.kind === 'elimination' && ev.playerName) {
       quips.push(toast(`${ev.playerName} が席を立ちました。ヤジの準備はいいですか`))
+    }
+  }
+
+  const loggedElimination = events.some((ev) => ev.kind === 'elimination')
+  if (!loggedElimination) {
+    for (const player of after.players) {
+      const prev = before.players.find((p) => p.id === player.id)
+      if (prev && !prev.eliminated && player.eliminated) {
+        quips.push(toast(`${player.name} が席を立ちました。ヤジの準備はいいですか`))
+      }
     }
   }
 
