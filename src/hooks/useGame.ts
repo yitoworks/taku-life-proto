@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { playDice, playHeckle, playHold, playTap } from '../audio'
+import { playDice, playHeckle, playTap } from '../audio'
 import type {
   DayNight,
   FlagCounter,
@@ -13,6 +13,7 @@ import type {
 } from '../types'
 import { computeAwards } from '../game/awards'
 import {
+  applyAttack,
   applyCantLose,
   applyCommanderDamage,
   applyCounter,
@@ -33,13 +34,14 @@ import {
   applyPlayerMeta,
   applyTurnPass,
   startGame,
+  type AttackInput,
   type CommitResult,
 } from '../game/engine'
 import { heckleReaction, longTurnQuip, quipsForCommit } from '../game/humor'
 import { uid } from '../game/ids'
 import { clearGame, loadGame, loadSettings, saveGame, saveSettings } from '../game/persist'
 
-const BATCH_MS = 720
+const BATCH_MS = 1800
 
 export interface PendingLife {
   playerId: string
@@ -130,13 +132,12 @@ export function useGame() {
   }, [flushPending])
 
   const nudgeLife = useCallback(
-    (playerId: string, delta: number, held = false) => {
+    (playerId: string, delta: number) => {
       const rec = recordRef.current
       if (!rec || rec.finished) return
       const player = currentSnap(rec).players.find((p) => p.id === playerId)
       if (!player || player.eliminated) return
-      if (held) playHold(settingsRef.current.sound)
-      else playTap(settingsRef.current.sound)
+      playTap(settingsRef.current.sound)
 
       const live = pendingRef.current
       if (live && live.playerId !== playerId) flushPending()
@@ -289,6 +290,7 @@ export function useGame() {
       withFlush((s) =>
         applyCommanderDamage(s, defenderId, attackerId, slot, delta, settingsRef.current),
       ),
+    applyAttack: (input: AttackInput) => withFlush((s) => applyAttack(s, input)),
     changeCounter: (playerId: string, key: NumericCounter, delta: number) =>
       withFlush((s) => applyCounter(s, playerId, key, delta)),
     changeMana: (playerId: string, color: ManaColor, delta: number) =>

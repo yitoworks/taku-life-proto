@@ -73,6 +73,7 @@ export type LogKind =
   | 'game_start'
   | 'life'
   | 'commander_damage'
+  | 'attack'
   | 'counter'
   | 'flag'
   | 'mana'
@@ -212,7 +213,19 @@ export const COUNTER_LABEL: Record<NumericCounter, string> = {
 }
 
 export const FLAG_LABEL: Record<FlagCounter, string> = {
-  monarch: '君主',
+  monarch: '統治者',
   initiative: 'イニシアチブ',
-  citysBlessing: '都の祝福',
+  citysBlessing: '都市の祝福',
+}
+
+export interface CombatMods {
+  commander: boolean
+  lifelink: boolean
+  infect: boolean
+}
+
+export const EMPTY_COMBAT_MODS: CombatMods = {
+  commander: false,
+  lifelink: false,
+  infect: false,
 }
