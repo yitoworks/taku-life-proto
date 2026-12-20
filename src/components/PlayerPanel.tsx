@@ -146,7 +146,7 @@ export function PlayerPanel({ game, player, mode, onClose, onKeypad }: PlayerPan
                 <strong>{player.life}</strong>
               </div>
               <button type="button" className="primary-btn" onClick={onKeypad}>
-                差分キーで入力
+                数字で入力
               </button>
             </div>
           </section>
