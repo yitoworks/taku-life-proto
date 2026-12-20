@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 
+type KeypadMode = 'set' | 'minus' | 'plus'
+
 interface KeypadProps {
   playerName: string
   currentLife: number
@@ -8,18 +10,22 @@ interface KeypadProps {
   onDelta: (delta: number) => void
 }
 
+const MODES: { id: KeypadMode; label: string }[] = [
+  { id: 'set', label: '＝ 直接セット' },
+  { id: 'minus', label: '− 減らす' },
+  { id: 'plus', label: '+ 増やす' },
+]
+
 export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: KeypadProps) {
-  const [mode, setMode] = useState<'set' | 'delta'>('delta')
+  const [mode, setMode] = useState<KeypadMode>('set')
   const [raw, setRaw] = useState('')
-  const [sign, setSign] = useState<1 | -1>(-1)
 
   const parsed = raw === '' ? null : Number(raw)
+  const sign = mode === 'plus' ? 1 : mode === 'minus' ? -1 : 0
   const preview =
-    parsed === null
-      ? currentLife
-      : mode === 'set'
-        ? parsed
-        : currentLife + sign * parsed
+    parsed === null ? currentLife : mode === 'set' ? parsed : currentLife + sign * parsed
+  const emptySet = mode === 'set' && raw === ''
+  const signGlyph = mode === 'minus' ? '−' : mode === 'plus' ? '+' : ''
 
   const push = (digit: string) => {
     setRaw((prev) => {
@@ -54,46 +60,54 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
         </header>
         <div className="sheet-body">
           <div className="keypad-hero" aria-live="polite">
-            <strong className="keypad-hero-value">
-              {mode === 'delta' ? (sign < 0 ? '−' : '+') : ''}
-              {raw || '—'}
-            </strong>
+            <div className={`keypad-entry ${emptySet ? 'awaiting' : ''}`}>
+              {emptySet ? (
+                <>
+                  <span className="keypad-from">{currentLife}</span>
+                  <span className="keypad-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </>
+              ) : null}
+              <div
+                className={`keypad-input ${mode}`}
+                role="textbox"
+                aria-readonly="true"
+                aria-label={
+                  mode === 'set'
+                    ? raw
+                      ? `入力中のライフ ${raw}`
+                      : `新しいライフを入力`
+                    : raw
+                      ? `入力中 ${signGlyph}${raw}`
+                      : `${mode === 'minus' ? '減らす' : '増やす'}量を入力`
+                }
+              >
+                {signGlyph ? <span className="keypad-sign">{signGlyph}</span> : null}
+                {raw ? <strong className="keypad-hero-value">{raw}</strong> : null}
+                <span className="keypad-caret" aria-hidden="true" />
+              </div>
+            </div>
             <div className="keypad-subreadout">
               <span>
                 {playerName}：{currentLife} → {preview}
               </span>
             </div>
           </div>
-          <div className="seg">
-            <button
-              type="button"
-              className={mode === 'delta' ? 'on' : ''}
-              onClick={() => setMode('delta')}
-            >
-              差分
-            </button>
-            <button type="button" className={mode === 'set' ? 'on' : ''} onClick={() => setMode('set')}>
-              現在ライフを直接セット
-            </button>
+          <div className="keypad-mode" role="tablist" aria-label="入力モード">
+            {MODES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={mode === item.id}
+                className={`${mode === item.id ? 'on' : ''} ${item.id}`}
+                onClick={() => setMode(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-          {mode === 'delta' ? (
-            <div className="sign-switch" role="group" aria-label="差分の符号">
-              <button
-                type="button"
-                className={sign < 0 ? 'on minus' : ''}
-                onClick={() => setSign(-1)}
-              >
-                − 減らす
-              </button>
-              <button
-                type="button"
-                className={sign > 0 ? 'on plus' : ''}
-                onClick={() => setSign(1)}
-              >
-                + 増やす
-              </button>
-            </div>
-          ) : null}
           <div className="keypad-grid">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
               <button key={digit} type="button" onClick={() => push(digit)}>
