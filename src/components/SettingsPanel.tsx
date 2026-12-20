@@ -66,14 +66,6 @@ export function SettingsPanel({
       <label className="toggle">
         <input
           type="checkbox"
-          checked={game.settings.timerEnabled}
-          onChange={(event) => game.setSettings({ timerEnabled: event.target.checked })}
-        />
-        ターンタイマー
-      </label>
-      <label className="toggle">
-        <input
-          type="checkbox"
           checked={game.settings.syncCommanderDamage}
           onChange={(event) => game.setSettings({ syncCommanderDamage: event.target.checked })}
         />

@@ -1,15 +1,26 @@
-import type { GameRecord, Player, Settings, Snapshot } from '../types'
+import type { DayNight, GameRecord, Player, Settings, Snapshot } from '../types'
 import { DEFAULT_SETTINGS, emptyMana } from './defaults'
 import { SOLO_OPPONENT_ID } from './mechanics'
 
 const GAME_KEY = 'taku-life:game:v1'
 const SETTINGS_KEY = 'taku-life:settings:v1'
 
+function normalizeSettings(raw: Partial<Settings> | null | undefined): Settings {
+  return {
+    humor: raw?.humor ?? DEFAULT_SETTINGS.humor,
+    sound: raw?.sound ?? DEFAULT_SETTINGS.sound,
+    dim: raw?.dim ?? DEFAULT_SETTINGS.dim,
+    syncCommanderDamage: raw?.syncCommanderDamage ?? DEFAULT_SETTINGS.syncCommanderDamage,
+    idleDim: raw?.idleDim ?? DEFAULT_SETTINGS.idleDim,
+    wakeLock: raw?.wakeLock ?? DEFAULT_SETTINGS.wakeLock,
+  }
+}
+
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY)
     if (!raw) return { ...DEFAULT_SETTINGS }
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
+    return normalizeSettings(JSON.parse(raw) as Partial<Settings>)
   } catch {
     return { ...DEFAULT_SETTINGS }
   }
@@ -35,10 +46,18 @@ function normalizePlayer(player: Player, solo: boolean): Player {
   }
 }
 
-function normalizeSnapshot(snap: Snapshot, solo: boolean): Snapshot {
+function normalizeDayNight(value: unknown): DayNight {
+  if (value === 'day' || value === 'night' || value === 'neither') return value
+  return 'neither'
+}
+
+function normalizeSnapshot(snap: Snapshot | null | undefined, solo: boolean): Snapshot | null {
+  if (!snap || !Array.isArray(snap.players) || snap.players.length === 0) return null
   return {
-    ...snap,
     players: snap.players.map((player) => normalizePlayer(player, solo)),
+    dayNight: normalizeDayNight(snap.dayNight),
+    startedAt: typeof snap.startedAt === 'number' ? snap.startedAt : Date.now(),
+    firstPlayerId: snap.firstPlayerId ?? null,
   }
 }
 
@@ -51,13 +70,19 @@ export function loadGame(): GameRecord | null {
       return null
     }
     const solo = parsed.setup?.mode === 'solo'
+    const frames = parsed.frames.map((frame) => {
+      const snap = normalizeSnapshot(frame?.snap, solo)
+      if (!snap || !frame?.event) return null
+      return { ...frame, snap }
+    })
+    if (frames.some((frame) => frame === null)) return null
+    const cursor = Math.max(0, Math.min(parsed.cursor ?? 0, frames.length - 1))
     return {
       ...parsed,
-      settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
-      frames: parsed.frames.map((frame) => ({
-        ...frame,
-        snap: normalizeSnapshot(frame.snap, solo),
-      })),
+      settings: normalizeSettings(parsed.settings),
+      frames: frames as GameRecord['frames'],
+      cursor,
+      finished: !!parsed.finished,
     }
   } catch {
     return null

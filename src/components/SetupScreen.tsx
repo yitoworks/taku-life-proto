@@ -1,7 +1,16 @@
 import { useMemo, useState } from 'react'
-import { defaultRotation, defaultSetup } from '../game/defaults'
-import type { DuelLayout, GameMode, GameRecord, GameSetup, Rotation, Settings } from '../types'
+import { defaultSetup, themeOf } from '../game/defaults'
+import {
+  defaultLifeForCount,
+  defaultRotation,
+  layoutClass,
+  modeForCount,
+  orderedSeats,
+} from '../game/layout'
+import type { DuelLayout, GameRecord, GameSetup, Settings } from '../types'
 import { SEAT_THEMES } from '../types'
+import { HubEmblem } from './HubEmblem'
+import { RotatedSeat } from './RotatedSeat'
 
 interface SetupScreenProps {
   saved: GameRecord | null
@@ -11,201 +20,190 @@ interface SetupScreenProps {
   onOpenSettings: () => void
 }
 
+const LIFE_OPTIONS = [20, 30, 40] as const
+const COUNT_OPTIONS = [1, 2, 3, 4, 5, 6] as const
+
+function nextThemeId(themeId: string): string {
+  const index = SEAT_THEMES.findIndex((theme) => theme.id === themeId)
+  const next = SEAT_THEMES[(index + 1 + SEAT_THEMES.length) % SEAT_THEMES.length]
+  return next.id
+}
+
+const DEFAULT_THEME_IDS = SEAT_THEMES.map((theme) => theme.id)
+
+function buildSetup(count: number, layout: DuelLayout, life: number, themeIds: string[]): GameSetup {
+  const mode = modeForCount(count)
+  const next = defaultSetup(mode, count)
+  next.duelLayout = layout
+  next.startingLife = life
+  next.players = next.players.map((player, index) => ({
+    ...player,
+    themeId: themeIds[index] ?? player.themeId,
+    rotation: defaultRotation(mode, layout, index, count),
+  }))
+  return next
+}
+
 export function SetupScreen({ saved, settings, onStart, onResume, onOpenSettings }: SetupScreenProps) {
-  const [mode, setMode] = useState<GameMode>('commander')
   const [count, setCount] = useState(4)
   const [layout, setLayout] = useState<DuelLayout>('faceoff')
   const [life, setLife] = useState(40)
-  const [setup, setSetup] = useState<GameSetup>(() => defaultSetup('commander', 4))
-
-  const applyMode = (nextMode: GameMode, nextCount = count, nextLayout = layout) => {
-    const next = defaultSetup(nextMode, nextMode === 'commander' ? nextCount : nextMode === 'duel' ? 2 : 1)
-    next.duelLayout = nextLayout
-    next.startingLife = nextMode === 'commander' ? 40 : 20
-    next.players = next.players.map((player, index) => ({
-      ...player,
-      rotation: defaultRotation(nextMode, nextLayout, index, next.players.length),
-    }))
-    setMode(nextMode)
-    setSetup(next)
-    setLife(next.startingLife)
-  }
-
-  const players = setup.players
+  const [themeIds, setThemeIds] = useState<string[]>(() => [...DEFAULT_THEME_IDS])
+  const [setup, setSetup] = useState<GameSetup>(() => buildSetup(4, 'faceoff', 40, DEFAULT_THEME_IDS))
 
   const canResume = useMemo(() => !!saved && !saved.finished, [saved])
+  const previewSeats = useMemo(
+    () =>
+      orderedSeats(
+        setup.players.map((player, index) => ({ ...player, index })),
+        setup.mode,
+        setup.duelLayout,
+      ),
+    [setup],
+  )
+
+  const applyCount = (nextCount: number) => {
+    const nextLife = defaultLifeForCount(nextCount)
+    const nextLayout = nextCount === 2 ? layout : 'faceoff'
+    setCount(nextCount)
+    setLife(nextLife)
+    setLayout(nextLayout)
+    setSetup(buildSetup(nextCount, nextLayout, nextLife, themeIds))
+  }
+
+  const applyLife = (nextLife: number) => {
+    setLife(nextLife)
+    setSetup((prev) => ({ ...prev, startingLife: nextLife }))
+  }
+
+  const applyLayout = (nextLayout: DuelLayout) => {
+    setLayout(nextLayout)
+    setSetup(buildSetup(count, nextLayout, life, themeIds))
+  }
+
+  const cycleSeatColor = (index: number) => {
+    const nextTheme = nextThemeId(themeIds[index] ?? DEFAULT_THEME_IDS[index] ?? SEAT_THEMES[0].id)
+    setThemeIds((prev) => {
+      const next = [...prev]
+      next[index] = nextTheme
+      return next
+    })
+    setSetup((current) => ({
+      ...current,
+      players: current.players.map((seat, i) => (i === index ? { ...seat, themeId: nextTheme } : seat)),
+    }))
+  }
 
   return (
     <main className={`setup ${settings.dim ? 'dim' : ''}`}>
-      <header className="setup-hero">
-        <p className="eyebrow">実験版 · オフライン卓上カウンター</p>
-        <h1>卓ライフ</h1>
-        <p>ログを残し、いつでも戻せる。余白のあるライフカウンター。</p>
+      <header className="setup-top">
+        <div>
+          <p className="eyebrow">卓上ライフカウンター</p>
+          <h1>卓ライフ</h1>
+        </div>
+        <button type="button" className="ghost-btn setup-settings" onClick={onOpenSettings}>
+          設定
+        </button>
       </header>
 
-      {canResume ? (
-        <button type="button" className="primary-btn resume" onClick={onResume}>
-          前回の試合を続ける
-        </button>
-      ) : null}
+      <section className="setup-preview" aria-label="卓のプレビュー">
+        <div
+          className={`table setup-preview-table ${layoutClass(setup.mode, setup.players.length, setup.duelLayout)}`}
+        >
+          {previewSeats.map((seat) => {
+            const theme = themeOf(seat.themeId)
+            return (
+              <RotatedSeat key={seat.index} rotation={seat.rotation}>
+                <button
+                  type="button"
+                  className="preview-seat"
+                  aria-label={`P${seat.index + 1} の色を変更。現在 ${theme.name}`}
+                  style={{
+                    ['--tile-bg' as string]: theme.bg,
+                    ['--tile-accent' as string]: theme.accent,
+                    ['--tile-ink' as string]: theme.ink,
+                  }}
+                  onClick={() => cycleSeatColor(seat.index)}
+                >
+                  <span className="preview-seat-label">P{seat.index + 1}</span>
+                  <strong className="preview-seat-life">{life}</strong>
+                </button>
+              </RotatedSeat>
+            )
+          })}
+        </div>
+        <div className="center-hub setup-preview-hub" aria-hidden="true">
+          <HubEmblem />
+        </div>
+      </section>
 
-      <section className="setup-card">
-        <h2>形式</h2>
-        <div className="choice-row">
-          <button type="button" className={mode === 'solo' ? 'on' : ''} onClick={() => applyMode('solo')}>
-            ソロ
-            <small>自分のライフだけ</small>
-          </button>
-          <button type="button" className={mode === 'duel' ? 'on' : ''} onClick={() => applyMode('duel')}>
-            1v1
-            <small>2人</small>
-          </button>
-          <button
-            type="button"
-            className={mode === 'commander' ? 'on' : ''}
-            onClick={() => applyMode('commander', count)}
-          >
-            統率者戦
-            <small>2〜6人</small>
-          </button>
+      <p className="setup-hint">席をタップで色を変更</p>
+
+      <div className="setup-controls">
+        <div className="setup-pills" role="group" aria-label="人数">
+          {COUNT_OPTIONS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={count === n ? 'on' : ''}
+              onClick={() => applyCount(n)}
+            >
+              {n}
+            </button>
+          ))}
         </div>
 
-        {mode === 'commander' ? (
-          <div className="stepper">
-            <span>人数</span>
-            <div>
-              {[2, 3, 4, 5, 6].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={count === n ? 'on' : ''}
-                  onClick={() => {
-                    setCount(n)
-                    applyMode('commander', n)
-                  }}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+        <div className="setup-pills life-pills" role="group" aria-label="開始ライフ">
+          {LIFE_OPTIONS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={life === n ? 'on' : ''}
+              onClick={() => applyLife(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
 
-        {mode === 'duel' || (mode === 'commander' && count === 2) ? (
-          <div className="choice-row">
+        {count === 2 ? (
+          <div className="setup-pills layout-pills" role="group" aria-label="2人の向き">
             <button
               type="button"
               className={layout === 'faceoff' ? 'on' : ''}
-              onClick={() => {
-                setLayout('faceoff')
-                applyMode(mode, count, 'faceoff')
-              }}
+              onClick={() => applyLayout('faceoff')}
             >
-              向かい合わせ
+              対面
             </button>
             <button
               type="button"
               className={layout === 'side' ? 'on' : ''}
-              onClick={() => {
-                setLayout('side')
-                applyMode(mode, count, 'side')
-              }}
+              onClick={() => applyLayout('side')}
             >
-              同じ向き
+              並び
             </button>
           </div>
         ) : null}
+      </div>
 
-        <label className="field">
-          開始ライフ
-          <input
-            type="number"
-            value={life}
-            onChange={(event) => {
-              const next = Number(event.target.value)
-              setLife(next)
-              setSetup((prev) => ({ ...prev, startingLife: next }))
-            }}
-          />
-        </label>
-      </section>
-
-      <section className="setup-card">
-        <h2>席</h2>
-        {players.map((player, index) => (
-          <div key={index} className="seat-edit">
-            <input
-              value={player.name}
-              onChange={(event) => {
-                const name = event.target.value
-                setSetup((prev) => ({
-                  ...prev,
-                  players: prev.players.map((seat, i) => (i === index ? { ...seat, name } : seat)),
-                }))
-              }}
-            />
-            <div className="theme-row">
-              {SEAT_THEMES.map((theme) => (
-                <button
-                  key={theme.id}
-                  type="button"
-                  className={player.themeId === theme.id ? 'on' : ''}
-                  style={{ background: theme.bg, color: theme.accent }}
-                  onClick={() =>
-                    setSetup((prev) => ({
-                      ...prev,
-                      players: prev.players.map((seat, i) =>
-                        i === index ? { ...seat, themeId: theme.id } : seat,
-                      ),
-                    }))
-                  }
-                >
-                  {theme.name}
-                </button>
-              ))}
-            </div>
-            {mode !== 'solo' ? (
-              <div className="rot-row">
-                {([0, 90, 180, 270] as Rotation[]).map((rotation) => (
-                  <button
-                    key={rotation}
-                    type="button"
-                    className={player.rotation === rotation ? 'on' : ''}
-                    onClick={() =>
-                      setSetup((prev) => ({
-                        ...prev,
-                        players: prev.players.map((seat, i) =>
-                          i === index ? { ...seat, rotation } : seat,
-                        ),
-                      }))
-                    }
-                  >
-                    {rotation}°
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ))}
-      </section>
-
-      <div className="setup-actions sticky-actions">
-        <button type="button" className="ghost-btn" onClick={onOpenSettings}>
-          設定
-        </button>
+      <div className="setup-cta">
+        {canResume ? (
+          <button type="button" className="ghost-btn resume" onClick={onResume}>
+            前回の試合を続ける
+          </button>
+        ) : null}
         <button
           type="button"
           className="primary-btn"
           onClick={() =>
             onStart({
               ...setup,
-              mode,
-              duelLayout: layout,
               startingLife: life,
+              duelLayout: layout,
             })
           }
         >
-          試合開始
+          この卓で始める
         </button>
       </div>
     </main>

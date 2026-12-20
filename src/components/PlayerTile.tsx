@@ -11,7 +11,6 @@ interface PlayerTileProps {
   player: Player
   displayLife: number
   pendingDelta: number
-  active: boolean
   humor: boolean
   compact: boolean
   multiplayer: boolean
@@ -31,7 +30,6 @@ export function PlayerTile({
   player,
   displayLife,
   pendingDelta,
-  active,
   humor,
   compact,
   multiplayer,
@@ -55,7 +53,7 @@ export function PlayerTile({
 
   return (
     <article
-      className={`tile ${active ? 'active' : ''} ${player.eliminated ? 'down' : ''} ${compact ? 'compact' : ''} ${targeting ? 'targeting' : ''} ${targetable ? 'targetable' : ''} ${dropHover ? 'drop-hover' : ''}`}
+      className={`tile ${player.eliminated ? 'down' : ''} ${compact ? 'compact' : ''} ${targeting ? 'targeting' : ''} ${targetable ? 'targetable' : ''} ${dropHover ? 'drop-hover' : ''}`}
       data-player-id={player.id}
       style={{
         ['--tile-bg' as string]: theme.bg,

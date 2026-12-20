@@ -42,9 +42,119 @@ input { user-select: text; }
   max-width: 720px;
   margin: 0 auto;
 }
-.setup-hero h1, .awards h1 { font-size: 40px; margin: 6px 0; letter-spacing: 0.04em; }
+.setup {
+  height: 100dvh;
+  max-width: 520px;
+  padding: calc(12px + var(--safe-top)) 14px calc(12px + var(--safe-bottom));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 8px;
+  overflow: hidden;
+}
+.setup-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.setup-top h1, .awards h1 { font-size: 28px; margin: 2px 0 0; letter-spacing: 0.04em; }
+.awards h1 { font-size: 40px; margin: 6px 0; }
 .eyebrow { color: var(--gold); letter-spacing: 0.12em; font-size: 12px; margin: 0; }
-.setup-hero p, .hint, .awards p { color: var(--muted); }
+.hint, .awards p { color: var(--muted); }
+.setup-settings { min-height: 40px; padding: 8px 14px; }
+.setup-preview {
+  position: relative;
+  min-height: 0;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(212,176,96,0.08), transparent 55%),
+    #0e1411;
+  padding: 10px;
+  overflow: hidden;
+}
+.setup-preview-table {
+  height: 100%;
+  gap: 18px;
+}
+.setup-preview-table.layout-side {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+}
+.setup-preview-table.layout-faceoff {
+  gap: 46px;
+}
+.setup-preview:has(.layout-faceoff) .setup-preview-hub {
+  width: 44px;
+  height: 44px;
+}
+.setup-preview-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+}
+.setup-preview:has(.layout-cmd-3) .setup-preview-hub { top: 47.6%; }
+.setup-preview:has(.layout-cmd-6) .setup-preview-hub { top: 50%; }
+.preview-seat {
+  width: 100%;
+  height: 100%;
+  border: 1px solid color-mix(in srgb, var(--tile-accent) 40%, transparent);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%),
+    var(--tile-bg);
+  color: var(--tile-ink);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 16px 8px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+}
+.preview-seat:active { filter: brightness(1.08); }
+.preview-seat-label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--tile-accent);
+  font-weight: 700;
+}
+.preview-seat-life {
+  font-size: clamp(28px, 8vw, 44px);
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.setup-hint {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.setup-controls { display: grid; gap: 8px; }
+.setup-pills {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.setup-pills.life-pills { grid-template-columns: repeat(3, 1fr); }
+.setup-pills.layout-pills { grid-template-columns: 1fr 1fr; }
+.setup-pills button {
+  border: 1px solid var(--line);
+  background: #18211c;
+  border-radius: 14px;
+  min-height: 42px;
+  padding: 8px 6px;
+  font-weight: 700;
+}
+.setup-pills button.on {
+  outline: 2px solid var(--gold);
+  background: rgba(212,176,96,0.16);
+}
+.setup-cta { display: grid; gap: 8px; }
+.setup-cta .resume { width: 100%; }
 .setup-card, .award-list article, .history-list article, .panel-block {
   background: rgba(255,255,255,0.03);
   border: 1px solid var(--line);
@@ -114,28 +224,22 @@ input { user-select: text; }
   top: 50%;
   transform: translate(-50%, -50%);
   z-index: 6;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   border: 1px solid rgba(212, 176, 96, 0.45);
   background: rgba(12, 16, 14, 0.94);
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 1px;
+  gap: 0;
   padding: 0;
   box-shadow: 0 8px 24px rgba(0,0,0,0.4);
   touch-action: manipulation;
 }
-.center-hub small {
-  color: var(--muted);
-  font-size: 9px;
-  line-height: 1;
-  letter-spacing: 0.02em;
-}
 .hub-emblem {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px;
@@ -146,17 +250,30 @@ input { user-select: text; }
   background: var(--gold);
   opacity: 0.9;
 }
+.hub-sky {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  top: 7px;
+  right: 8px;
+}
+.hub-sky.sun {
+  background: #f0d27a;
+  box-shadow: 0 0 0 2px rgba(240, 210, 122, 0.25);
+}
+.hub-sky.moon {
+  background: transparent;
+  box-shadow: inset -2px -1px 0 0 #d7e4f5;
+}
 .center-hub.solo {
   top: auto;
   bottom: calc(16px + var(--safe-bottom));
-  width: auto;
-  min-width: 88px;
-  height: 48px;
-  border-radius: 999px;
-  padding: 0 16px;
-  grid-auto-flow: column;
-  align-items: center;
-  gap: 8px;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  padding: 0;
 }
 .table-app.is-targeting .center-hub { pointer-events: none; opacity: 0.35; }
 .table-app.players-3 .center-hub { top: 47.6%; }
@@ -206,7 +323,6 @@ input { user-select: text; }
   border: 1px solid color-mix(in srgb, var(--tile-accent) 35%, transparent);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
 }
-.tile.active { box-shadow: inset 0 0 0 2px var(--tile-accent); }
 .zone {
   position: absolute;
   top: 0;
@@ -444,6 +560,7 @@ input { user-select: text; }
 .mana-grid { display: grid; gap: 4px; }
 .hub-grid, .dice-grid, .choice-col, .room-actions { display: grid; gap: 8px; }
 .hub-grid, .dice-grid { grid-template-columns: 1fr 1fr; }
+.hub-grid .hub-new-game { grid-column: 1 / -1; }
 .dice-result { font-size: 28px; text-align: center; }
 
 .log-pad {
@@ -657,8 +774,10 @@ input { user-select: text; }
 
 @media (max-width: 520px) {
   .layout-side { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  .setup-preview-table.layout-side { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
   .layout-cmd-6 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
   .table-app.players-6 .center-hub { top: 33.33%; }
+  .setup-preview:has(.layout-cmd-6) .setup-preview-hub { top: 33.33%; }
 }
 @media (min-width: 900px) {
   .sheet-root { align-items: center; justify-items: center; }

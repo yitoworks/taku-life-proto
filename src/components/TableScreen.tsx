@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { layoutClass, orderedSeats } from '../game/layout'
 import type { GameApi } from '../hooks/useGame'
 import { useIdle } from '../hooks/useIdle'
 import { useWakeLock } from '../hooks/useWakeLock'
@@ -6,6 +7,7 @@ import type { Player } from '../types'
 import { AttackKeypad, type AttackDraft } from './AttackKeypad'
 import { DicePanel } from './DicePanel'
 import { FirstPlayerPanel } from './FirstPlayerPanel'
+import { HubEmblem } from './HubEmblem'
 import { HubPanel } from './HubPanel'
 import { IdleDim } from './IdleDim'
 import { Keypad } from './Keypad'
@@ -42,23 +44,6 @@ interface DragState {
   hoverId: string | null
 }
 
-function layoutClass(mode: string, count: number, duelLayout: string): string {
-  if (mode === 'solo') return 'layout-solo'
-  if (mode === 'duel' || count === 2) return duelLayout === 'side' ? 'layout-side' : 'layout-faceoff'
-  return `layout-cmd-${count}`
-}
-
-function orderedPlayers(players: Player[], mode: string, duelLayout: string): Player[] {
-  if (mode === 'solo' || players.length <= 2) {
-    if (players.length === 2 && duelLayout !== 'side') return [players[1], players[0]]
-    return players
-  }
-  if (players.length === 3) return [players[1], players[2], players[0]]
-  if (players.length === 5) return [...players.slice(2), ...players.slice(0, 2)]
-  const half = Math.ceil(players.length / 2)
-  return [...players.slice(half), ...players.slice(0, half)]
-}
-
 function playerIdFromPoint(x: number, y: number): string | null {
   const stack = document.elementsFromPoint(x, y)
   for (const node of stack) {
@@ -93,7 +78,6 @@ export function TableScreen({ game }: { game: GameApi }) {
   const snap = game.snap!
   const record = game.record!
   const [overlay, setOverlay] = useState<Overlay>(null)
-  const [now, setNow] = useState(() => Date.now())
   const [pickAttackerId, setPickAttackerId] = useState<string | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const dragRef = useRef<DragState | null>(null)
@@ -105,19 +89,12 @@ export function TableScreen({ game }: { game: GameApi }) {
   dragRef.current = drag
   playersRef.current = snap.players
 
-  useEffect(() => {
-    if (!game.settings.timerEnabled) return
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [game.settings.timerEnabled])
-
   const seats = useMemo(
-    () => orderedPlayers(snap.players, record.setup.mode, record.setup.duelLayout),
+    () => orderedSeats(snap.players, record.setup.mode, record.setup.duelLayout),
     [snap.players, record.setup.mode, record.setup.duelLayout],
   )
   const compact = snap.players.length >= 4
   const multiplayer = snap.players.length >= 2
-  const elapsed = Math.max(0, Math.floor((now - snap.turnStartedAt) / 1000))
   const keypadPlayer = overlay?.kind === 'keypad' ? snap.players.find((p) => p.id === overlay.id) : null
   const sheetPlayer = overlay?.kind === 'player' ? snap.players.find((p) => p.id === overlay.id) : null
   const attackAttacker =
@@ -276,7 +253,6 @@ export function TableScreen({ game }: { game: GameApi }) {
                 player={player}
                 displayLife={player.life + pendingDelta}
                 pendingDelta={pendingDelta}
-                active={player.id === snap.activePlayerId}
                 humor={game.settings.humor}
                 compact={compact}
                 multiplayer={multiplayer}
@@ -319,17 +295,9 @@ export function TableScreen({ game }: { game: GameApi }) {
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => open({ kind: 'hub' })}
       >
-        <span className="hub-emblem" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <small>
-          T{snap.turnNumber}
-          {game.settings.timerEnabled ? ` · ${elapsed}s` : ''}
-          {snap.dayNight === 'day' ? ' · 昼' : snap.dayNight === 'night' ? ' · 夜' : ''}
-        </small>
+        <HubEmblem />
+        {snap.dayNight === 'day' ? <i className="hub-sky sun" aria-hidden="true" /> : null}
+        {snap.dayNight === 'night' ? <i className="hub-sky moon" aria-hidden="true" /> : null}
       </button>
 
       {overlay?.kind === 'hub' ? (

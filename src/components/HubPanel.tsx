@@ -24,16 +24,11 @@ export function HubPanel({
   onNewGame,
 }: HubPanelProps) {
   const snap = game.snap
-  const active = snap?.players.find((p) => p.id === snap.activePlayerId)
   const day = snap?.dayNight ?? 'neither'
   const humor = game.settings.humor
 
   return (
     <Sheet title="卓の中央" onClose={onClose}>
-      <p className="hint">
-        ターン {snap?.turnNumber ?? 1}
-        {active ? ` · ${active.name}` : ''}
-      </p>
       <button type="button" className="hub-log-btn" onClick={onLog}>
         {logOpenLabel(humor)}
       </button>
@@ -52,16 +47,13 @@ export function HubPanel({
         <button type="button" onClick={onFirst}>
           先手決め
         </button>
-        <button type="button" onClick={() => game.passTurn()}>
-          ターン送り
-        </button>
         <button type="button" onClick={onSettings}>
           設定
         </button>
         <button type="button" onClick={onFinish}>
           試合を終える
         </button>
-        <button type="button" onClick={onNewGame}>
+        <button type="button" className="hub-new-game" onClick={onNewGame}>
           {newGameLabel(humor)}
         </button>
       </div>

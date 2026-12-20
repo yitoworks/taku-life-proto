@@ -23,7 +23,7 @@ export interface CommitResult {
 }
 
 function event(
-  snap: Snapshot,
+  _snap: Snapshot,
   kind: LogKind,
   summary: string,
   extra: Partial<LogEvent> = {},
@@ -31,7 +31,6 @@ function event(
   return {
     id: uid('e'),
     at: Date.now(),
-    turn: snap.turnNumber,
     kind,
     summary,
     ...extra,
@@ -450,40 +449,6 @@ export function applyManualElimination(
   }
 }
 
-export function applyTurnPass(base: Snapshot): CommitResult {
-  const snap = cloneSnapshot(base)
-  const living = snap.players.filter((p) => !p.eliminated)
-  const currentIndex = Math.max(
-    0,
-    living.findIndex((p) => p.id === snap.activePlayerId),
-  )
-  const current = living[currentIndex] ?? snap.players.find((p) => p.id === snap.activePlayerId)
-  const elapsed = Date.now() - snap.turnStartedAt
-  const next = living[(currentIndex + 1) % Math.max(living.length, 1)]
-  for (const player of snap.players) player.storm = 0
-  snap.turnNumber += 1
-  snap.activePlayerId = next?.id ?? snap.activePlayerId
-  snap.turnStartedAt = Date.now()
-  const seconds = Math.round(elapsed / 1000)
-  return {
-    snap,
-    events: [
-      event(
-        snap,
-        'turn',
-        `${current?.name ?? 'プレイヤー'} がターンを渡した（${seconds}秒）`,
-        {
-          playerId: current?.id,
-          playerName: current?.name,
-          detail: `${seconds}`,
-          delta: seconds,
-          after: snap.turnNumber,
-        },
-      ),
-    ],
-  }
-}
-
 export function applyDayNight(base: Snapshot, dayNight: DayNight): CommitResult {
   const snap = cloneSnapshot(base)
   snap.dayNight = dayNight
@@ -498,8 +463,6 @@ export function applyFirstPlayer(base: Snapshot, playerId: string, how: string):
   const snap = cloneSnapshot(base)
   const player = playerOf(snap, playerId)
   snap.firstPlayerId = playerId
-  snap.activePlayerId = playerId
-  snap.turnStartedAt = Date.now()
   return {
     snap,
     events: [

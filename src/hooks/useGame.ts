@@ -31,7 +31,6 @@ import {
   applyManualElimination,
   applyPartners,
   applyPlayerMeta,
-  applyTurnPass,
   startGame,
   type AttackInput,
   type CommitResult,
@@ -275,7 +274,6 @@ export function useGame() {
     ) => withFlush((s) => applyPlayerMeta(s, playerId, patch)),
     setEliminated: (playerId: string, eliminated: boolean) =>
       withFlush((s) => applyManualElimination(s, playerId, eliminated)),
-    passTurn: () => withFlush((s) => applyTurnPass(s)),
     setDayNight: (dayNight: DayNight) => withFlush((s) => applyDayNight(s, dayNight)),
     setFirstPlayer: (playerId: string, how: string) =>
       withFlush((s) => applyFirstPlayer(s, playerId, how)),
