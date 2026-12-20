@@ -1,10 +1,12 @@
 import { formatTime } from '../game/ids'
+import { logRewindLabel } from '../game/labels'
 import type { Frame } from '../types'
 import { Sheet } from './Sheet'
 
 interface LogPanelProps {
   frames: Frame[]
   cursor: number
+  humor: boolean
   canUndo: boolean
   canRedo: boolean
   onUndo: () => void
@@ -16,6 +18,7 @@ interface LogPanelProps {
 export function LogPanel({
   frames,
   cursor,
+  humor,
   canUndo,
   canRedo,
   onUndo,
@@ -27,10 +30,10 @@ export function LogPanel({
     <Sheet title="卓のログ" onClose={onClose} wide>
       <div className="log-toolbar">
         <button type="button" className="ghost-btn" disabled={!canUndo} onClick={onUndo}>
-          元に戻す
+          戻す
         </button>
         <button type="button" className="ghost-btn" disabled={!canRedo} onClick={onRedo}>
-          やり直す
+          進む
         </button>
       </div>
       <ol className="log-pad">
@@ -54,7 +57,7 @@ export function LogPanel({
               ) : null}
               {index > 0 ? (
                 <button type="button" className="rewind-btn" onClick={() => onRewind(index)}>
-                  ここまで戻す
+                  {logRewindLabel(humor)}
                 </button>
               ) : null}
             </li>

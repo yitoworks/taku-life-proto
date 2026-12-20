@@ -160,12 +160,6 @@ export interface GameRecord {
   finished: boolean
 }
 
-export interface ToastItem {
-  id: string
-  text: string
-  tone: 'info' | 'warn' | 'fun' | 'lethal'
-}
-
 export const SEAT_THEMES: SeatTheme[] = [
   { id: 'gold', name: '金', bg: '#3a2f16', accent: '#e4c36d', ink: '#fff6dc' },
   { id: 'azure', name: '青', bg: '#13283c', accent: '#73b7ff', ink: '#e8f4ff' },
@@ -218,14 +212,3 @@ export const FLAG_LABEL: Record<FlagCounter, string> = {
   citysBlessing: '都市の祝福',
 }
 
-export interface CombatMods {
-  commander: boolean
-  lifelink: boolean
-  infect: boolean
-}
-
-export const EMPTY_COMBAT_MODS: CombatMods = {
-  commander: false,
-  lifelink: false,
-  infect: false,
-}

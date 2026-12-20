@@ -1,11 +1,10 @@
 import type { PointerEvent } from 'react'
-import { attackToneOf, combatEffectLabel } from '../game/combat'
 import { themeOf } from '../game/defaults'
 import { maxCommanderDamage } from '../game/engine'
 import { formatDelta } from '../game/ids'
 import { roomById } from '../game/mechanics'
 import { useInstantTap } from '../hooks/useInstantTap'
-import type { CombatMods, Player } from '../types'
+import type { Player } from '../types'
 import { HECKLES, MANA_COLORS } from '../types'
 
 interface PlayerTileProps {
@@ -16,7 +15,6 @@ interface PlayerTileProps {
   humor: boolean
   compact: boolean
   multiplayer: boolean
-  combatMods: CombatMods
   targeting: boolean
   targetable: boolean
   dropHover: boolean
@@ -25,7 +23,6 @@ interface PlayerTileProps {
   onOpenSheet: () => void
   onOpenKeypad: () => void
   onHeckle: (text: string) => void
-  onCycleMod: () => void
   onAttackPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
   onPickTarget: () => void
 }
@@ -38,7 +35,6 @@ export function PlayerTile({
   humor,
   compact,
   multiplayer,
-  combatMods,
   targeting,
   targetable,
   dropHover,
@@ -47,7 +43,6 @@ export function PlayerTile({
   onOpenSheet,
   onOpenKeypad,
   onHeckle,
-  onCycleMod,
   onAttackPointerDown,
   onPickTarget,
 }: PlayerTileProps) {
@@ -57,8 +52,6 @@ export function PlayerTile({
   const cmdr = maxCommanderDamage(player)
   const manaShown = MANA_COLORS.filter((color) => player.mana[color] > 0)
   const room = roomById(player.undercityRoom)
-  const effectLabel = combatEffectLabel(combatMods)
-  const effectTone = attackToneOf(combatMods)
 
   return (
     <article
@@ -110,17 +103,6 @@ export function PlayerTile({
           {player.cantLose ? <em>敗北しない</em> : null}
         </div>
         <div className="tile-actions">
-          {!player.eliminated ? (
-            <button
-              type="button"
-              className="keypad-btn"
-              aria-label={`${player.name} のライフを数字で入力`}
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={onOpenKeypad}
-            >
-              123
-            </button>
-          ) : null}
           <button
             type="button"
             className="detail-btn"
@@ -162,7 +144,18 @@ export function PlayerTile({
 
       {!player.eliminated ? (
         <div className="life-readout" aria-live="polite">
-          <span className="life-num">{displayLife}</span>
+          <button
+            type="button"
+            className="life-num"
+            aria-label={`${player.name} のライフを数字で入力`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation()
+              onOpenKeypad()
+            }}
+          >
+            {displayLife}
+          </button>
           {pendingDelta !== 0 ? (
             <span className={`life-delta ${pendingDelta < 0 ? 'down' : 'up'}`}>{formatDelta(pendingDelta)}</span>
           ) : null}
@@ -183,14 +176,6 @@ export function PlayerTile({
           >
             <span aria-hidden="true">⚔️</span>
             <span>攻撃</span>
-          </button>
-          <button
-            type="button"
-            className={`mod-pill effect-pill tone-${effectTone} ${effectTone !== 'none' ? 'on' : ''}`}
-            aria-label={`${player.name} の攻撃効果。タップで切り替え。現在 ${effectLabel}`}
-            onClick={onCycleMod}
-          >
-            {effectLabel}
           </button>
         </div>
       ) : null}

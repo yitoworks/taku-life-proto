@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { CombatMods, Player } from '../types'
+import type { Player } from '../types'
 
 export interface AttackDraft {
   amount: number
@@ -14,22 +14,15 @@ export interface AttackDraft {
 interface AttackKeypadProps {
   attacker: Player
   defender: Player
-  initialMods: CombatMods
   onCancel: () => void
   onConfirm: (draft: AttackDraft) => void
 }
 
-export function AttackKeypad({
-  attacker,
-  defender,
-  initialMods,
-  onCancel,
-  onConfirm,
-}: AttackKeypadProps) {
+export function AttackKeypad({ attacker, defender, onCancel, onConfirm }: AttackKeypadProps) {
   const [raw, setRaw] = useState('')
-  const [commander, setCommander] = useState(initialMods.commander)
-  const [lifelink, setLifelink] = useState(initialMods.lifelink)
-  const [infect, setInfect] = useState(initialMods.infect)
+  const [commander, setCommander] = useState(false)
+  const [lifelink, setLifelink] = useState(false)
+  const [infect, setInfect] = useState(false)
   const [partnerSlot, setPartnerSlot] = useState<'primary' | 'partner'>('primary')
   const [stealMonarch, setStealMonarch] = useState(defender.monarch)
   const [stealInitiative, setStealInitiative] = useState(defender.initiative)
@@ -142,6 +135,30 @@ export function AttackKeypad({
               ☠️ 毒
             </button>
           </div>
+          {defender.monarch || defender.initiative ? (
+            <div className="mod-row steal-row">
+              {defender.monarch ? (
+                <button
+                  type="button"
+                  className={`mod-pill ${stealMonarch ? 'on' : ''}`}
+                  aria-pressed={stealMonarch}
+                  onClick={() => setStealMonarch((value) => !value)}
+                >
+                  統治者を奪う
+                </button>
+              ) : null}
+              {defender.initiative ? (
+                <button
+                  type="button"
+                  className={`mod-pill ${stealInitiative ? 'on' : ''}`}
+                  aria-pressed={stealInitiative}
+                  onClick={() => setStealInitiative((value) => !value)}
+                >
+                  イニシアチブを奪う
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {commander && attacker.partners ? (
             <div className="seg">
               <button
@@ -159,26 +176,6 @@ export function AttackKeypad({
                 パートナー
               </button>
             </div>
-          ) : null}
-          {n > 0 && defender.monarch ? (
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={stealMonarch}
-                onChange={(event) => setStealMonarch(event.target.checked)}
-              />
-              統治者を奪う
-            </label>
-          ) : null}
-          {n > 0 && defender.initiative ? (
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={stealInitiative}
-                onChange={(event) => setStealInitiative(event.target.checked)}
-              />
-              イニシアチブを奪う
-            </label>
           ) : null}
           <div className="keypad-grid">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (

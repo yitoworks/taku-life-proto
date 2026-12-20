@@ -17,6 +17,7 @@ const TONES: Record<AttackTone, { stroke: string; glow: string; head: string }> 
   commander: { stroke: '#e4c36d', glow: '#f0d48a', head: '#ffe08a' },
   lifelink: { stroke: '#ff6d7d', glow: '#ff8d9a', head: '#ffb0b8' },
   infect: { stroke: '#3ee89a', glow: '#73e0a4', head: '#b6ffd4' },
+  combo: { stroke: '#f0c27a', glow: '#ffb38a', head: '#ffe0b8' },
 }
 
 function curveControl(origin: Point, tip: Point): Point {
