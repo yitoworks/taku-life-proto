@@ -43,7 +43,6 @@ export function LogPanel({
           return (
             <li key={frame.event.id} className={`${future ? 'future' : ''} ${current ? 'current' : ''}`}>
               <div className="log-meta">
-                <span>T{frame.event.turn}</span>
                 <span>{formatTime(frame.event.at)}</span>
                 {frame.event.playerName ? <span>{frame.event.playerName}</span> : <span>卓</span>}
               </div>

@@ -22,7 +22,6 @@ export function computeAwards(frames: Frame[]): Award[] {
   const cmdrDealt = new Map<string, number>()
   const minLife = new Map<string, number>()
   const recovered = new Map<string, number>()
-  const longestTurn = new Map<string, number>()
   const survivedOne = new Set<string>()
 
   for (const player of last.players) {
@@ -30,7 +29,6 @@ export function computeAwards(frames: Frame[]): Award[] {
     cmdrDealt.set(player.id, 0)
     minLife.set(player.id, player.life)
     recovered.set(player.id, 0)
-    longestTurn.set(player.id, 0)
   }
 
   const start = frames[0].snap
@@ -53,9 +51,6 @@ export function computeAwards(frames: Frame[]): Award[] {
     }
     if (ev.kind === 'attack' && ev.delta && ev.delta > 0 && ev.playerId && ev.detail?.includes('統率')) {
       cmdrDealt.set(ev.playerId, (cmdrDealt.get(ev.playerId) ?? 0) + ev.delta)
-    }
-    if (ev.kind === 'turn' && ev.playerId && ev.delta) {
-      longestTurn.set(ev.playerId, Math.max(longestTurn.get(ev.playerId) ?? 0, ev.delta))
     }
     for (const player of frame.snap.players) {
       const prevMin = minLife.get(player.id) ?? player.life
@@ -126,19 +121,6 @@ export function computeAwards(frames: Frame[]): Award[] {
         title: '不死鳥賞',
         playerName: player.name,
         detail: 'ライフ1の崖っぷちを一度は見た',
-      })
-    }
-  }
-
-  const think = [...longestTurn.entries()].sort((a, b) => b[1] - a[1])[0]
-  if (think && think[1] >= 20) {
-    const player = byId(think[0])
-    if (player) {
-      awards.push({
-        id: 'thinker',
-        title: '長考マスター',
-        playerName: player.name,
-        detail: `最長ターン ${think[1]} 秒`,
       })
     }
   }

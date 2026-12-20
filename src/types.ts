@@ -89,7 +89,7 @@ export type LogKind =
 export interface LogEvent {
   id: string
   at: number
-  turn: number
+  turn?: number
   kind: LogKind
   playerId?: string
   playerName?: string
@@ -103,12 +103,12 @@ export interface LogEvent {
 
 export interface Snapshot {
   players: Player[]
-  activePlayerId: string | null
-  turnNumber: number
-  turnStartedAt: number
   dayNight: DayNight
   startedAt: number
   firstPlayerId: string | null
+  activePlayerId?: string | null
+  turnNumber?: number
+  turnStartedAt?: number
 }
 
 export interface Frame {
@@ -120,7 +120,6 @@ export interface Settings {
   humor: boolean
   sound: boolean
   dim: boolean
-  timerEnabled: boolean
   syncCommanderDamage: boolean
   idleDim: boolean
   wakeLock: boolean

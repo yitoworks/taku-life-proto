@@ -4,20 +4,21 @@ import type {
   GameSetup,
   ManaPool,
   Player,
-  Rotation,
   Settings,
   SetupPlayer,
   Snapshot,
 } from '../types'
 import { DEFAULT_DEFEAT_MESSAGES, SEAT_THEMES } from '../types'
 import { uid } from './ids'
+import { defaultRotation } from './layout'
 import { SOLO_OPPONENT_ID } from './mechanics'
+
+export { defaultRotation }
 
 export const DEFAULT_SETTINGS: Settings = {
   humor: true,
   sound: true,
   dim: false,
-  timerEnabled: false,
   syncCommanderDamage: true,
   idleDim: true,
   wakeLock: true,
@@ -25,28 +26,6 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function emptyMana(): ManaPool {
   return { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }
-}
-
-export function defaultRotation(
-  mode: GameMode,
-  layout: DuelLayout,
-  index: number,
-  count: number,
-): Rotation {
-  if (mode === 'solo') return 0
-  if (mode === 'duel') {
-    if (layout === 'faceoff' && index === 1) return 180
-    return 0
-  }
-  if (count === 2) return index === 1 ? 180 : 0
-  if (count === 3) {
-    if (index === 0) return 0
-    if (index === 1) return 180
-    return 180
-  }
-  if (count === 4) return index < 2 ? 0 : 180
-  if (count === 5) return index < 2 ? 0 : 180
-  return index < 3 ? 0 : 180
 }
 
 export function defaultSetup(mode: GameMode = 'commander', count = 4): GameSetup {
@@ -113,12 +92,9 @@ export function createSnapshot(setup: GameSetup, now = Date.now()): Snapshot {
   const players = createPlayers(setup)
   return {
     players,
-    activePlayerId: players[0]?.id ?? null,
-    turnNumber: 1,
-    turnStartedAt: now,
     dayNight: 'neither',
     startedAt: now,
-    firstPlayerId: players[0]?.id ?? null,
+    firstPlayerId: null,
   }
 }
 
