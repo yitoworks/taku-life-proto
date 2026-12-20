@@ -85,11 +85,37 @@ export function AttackKeypad({
             {attacker.name} → {defender.name}
           </h2>
           <button type="button" className="ghost-btn" onClick={onCancel}>
-            閉じる
+            キャンセル
           </button>
         </header>
         <div className="sheet-body">
-          <p className="hint">攻撃ダメージを入力します。修飾は確定前に切り替えできます。</p>
+          <div className="keypad-hero" aria-live="polite">
+            <strong className="keypad-hero-value">{raw ? `${raw}点` : '—'}</strong>
+            <div className="keypad-subreadout">
+              <span>
+                {defender.name}：{defender.life} → {preview.defenderLife}
+              </span>
+              {lifelink ? (
+                <span>
+                  {attacker.name}：{attacker.life} → {preview.attackerLife}
+                </span>
+              ) : null}
+              {commander ? (
+                <span>
+                  統率：
+                  {(defender.commanderDamage[attacker.id] ?? { primary: 0, partner: 0 })[preview.slot]} →{' '}
+                  {preview.commanderAfter}
+                </span>
+              ) : null}
+              {infect ? (
+                <span>
+                  毒：{defender.poison} → {preview.poisonAfter}
+                </span>
+              ) : null}
+              {stealMonarch && defender.monarch && n > 0 ? <span>統治者を得る</span> : null}
+              {stealInitiative && defender.initiative && n > 0 ? <span>イニシアチブを得る</span> : null}
+            </div>
+          </div>
           <div className="mod-row">
             <button
               type="button"
@@ -154,37 +180,6 @@ export function AttackKeypad({
               イニシアチブを奪う
             </label>
           ) : null}
-          <div className="attack-preview">
-            <div>
-              <small>防御 {defender.name}</small>
-              <strong>
-                ライフ {defender.life} → {preview.defenderLife}
-              </strong>
-              {commander ? (
-                <span>
-                  統率{' '}
-                  {(defender.commanderDamage[attacker.id] ?? { primary: 0, partner: 0 })[preview.slot]} →{' '}
-                  {preview.commanderAfter}
-                </span>
-              ) : null}
-              {infect ? (
-                <span>
-                  毒 {defender.poison} → {preview.poisonAfter}
-                </span>
-              ) : null}
-            </div>
-            <div>
-              <small>攻撃 {attacker.name}</small>
-              <strong>
-                ライフ {attacker.life} → {preview.attackerLife}
-              </strong>
-              {stealMonarch && defender.monarch && n > 0 ? <span>統治者を得る</span> : null}
-              {stealInitiative && defender.initiative && n > 0 ? <span>イニシアチブを得る</span> : null}
-            </div>
-          </div>
-          <div className="keypad-readout">
-            <strong>{raw || '—'}</strong>
-          </div>
           <div className="keypad-grid">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
               <button key={digit} type="button" onClick={() => push(digit)}>

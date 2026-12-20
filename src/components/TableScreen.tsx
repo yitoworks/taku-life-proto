@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { attackToneOf, cycleCombatMods } from '../game/combat'
 import type { GameApi } from '../hooks/useGame'
 import { useIdle } from '../hooks/useIdle'
 import { useWakeLock } from '../hooks/useWakeLock'
@@ -16,6 +17,7 @@ import { PlayerTile } from './PlayerTile'
 import { RotatedSeat } from './RotatedSeat'
 import { SettingsPanel } from './SettingsPanel'
 import { Sheet } from './Sheet'
+import { TargetingArrow } from './TargetingArrow'
 import { ToastHost } from './ToastHost'
 
 type Overlay =
@@ -35,6 +37,8 @@ interface DragState {
   pointerId: number
   startX: number
   startY: number
+  originX: number
+  originY: number
   x: number
   y: number
   dragging: boolean
@@ -67,6 +71,25 @@ function playerIdFromPoint(x: number, y: number): string | null {
     if (id) return id
   }
   return null
+}
+
+function seatCenter(playerId: string): { x: number; y: number } | null {
+  const host = document.querySelector(`[data-player-id="${CSS.escape(playerId)}"]`)
+  if (!(host instanceof HTMLElement)) return null
+  const tile = host.querySelector('.tile')
+  const rect = (tile instanceof HTMLElement ? tile : host).getBoundingClientRect()
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+function validOpponentId(
+  players: Player[],
+  attackerId: string,
+  candidateId: string | null,
+): string | null {
+  if (!candidateId || candidateId === attackerId) return null
+  const candidate = players.find((player) => player.id === candidateId)
+  if (!candidate || candidate.eliminated) return null
+  return candidate.id
 }
 
 function modsOf(map: Record<string, CombatMods>, playerId: string): CombatMods {
@@ -131,11 +154,11 @@ export function TableScreen({ game }: { game: GameApi }) {
     setOverlay({ kind: 'attack', attackerId, defenderId })
   }
 
-  const toggleMod = (playerId: string, key: keyof CombatMods) => {
+  const cycleMod = (playerId: string) => {
     game.flushPending()
     setCombatMods((prev) => {
       const current = modsOf(prev, playerId)
-      return { ...prev, [playerId]: { ...current, [key]: !current[key] } }
+      return { ...prev, [playerId]: cycleCombatMods(current) }
     })
   }
 
@@ -145,11 +168,14 @@ export function TableScreen({ game }: { game: GameApi }) {
     event.preventDefault()
     event.stopPropagation()
     game.flushPending()
+    const origin = event.currentTarget.getBoundingClientRect()
     const next: DragState = {
       attackerId: playerId,
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
+      originX: origin.left + origin.width / 2,
+      originY: origin.top + origin.height / 2,
       x: event.clientX,
       y: event.clientY,
       dragging: false,
@@ -164,13 +190,19 @@ export function TableScreen({ game }: { game: GameApi }) {
       const dx = moveEvent.clientX - live.startX
       const dy = moveEvent.clientY - live.startY
       const dragging = live.dragging || Math.hypot(dx, dy) > 12
-      const hoverId = dragging ? playerIdFromPoint(moveEvent.clientX, moveEvent.clientY) : null
+      const hoverId = dragging
+        ? validOpponentId(
+            playersRef.current,
+            live.attackerId,
+            playerIdFromPoint(moveEvent.clientX, moveEvent.clientY),
+          )
+        : null
       const updated: DragState = {
         ...live,
         x: moveEvent.clientX,
         y: moveEvent.clientY,
         dragging,
-        hoverId: hoverId && hoverId !== live.attackerId ? hoverId : null,
+        hoverId,
       }
       dragRef.current = updated
       setDrag(updated)
@@ -186,12 +218,18 @@ export function TableScreen({ game }: { game: GameApi }) {
       const live = dragRef.current
       if (!live || upEvent.pointerId !== live.pointerId) return
       stop()
-      const hoverId = live.dragging ? playerIdFromPoint(upEvent.clientX, upEvent.clientY) : null
+      const hoverId = live.dragging
+        ? validOpponentId(
+            playersRef.current,
+            live.attackerId,
+            playerIdFromPoint(upEvent.clientX, upEvent.clientY),
+          )
+        : null
       const attackerId = live.attackerId
       setDrag(null)
       dragRef.current = null
       if (live.dragging) {
-        if (hoverId && hoverId !== attackerId) openAttack(attackerId, hoverId)
+        if (hoverId) openAttack(attackerId, hoverId)
         return
       }
       setPickAttackerId((current) => (current === attackerId ? null : attackerId))
@@ -267,7 +305,7 @@ export function TableScreen({ game }: { game: GameApi }) {
                 onOpenSheet={() => open({ kind: 'player', id: player.id })}
                 onOpenKeypad={() => open({ kind: 'keypad', id: player.id })}
                 onHeckle={(text) => game.heckle(player.id, text)}
-                onToggleMod={(key) => toggleMod(player.id, key)}
+                onCycleMod={() => cycleMod(player.id)}
                 onAttackPointerDown={(event) => beginAttackPointer(player.id, event)}
                 onPickTarget={() => {
                   if (pickAttackerId) openAttack(pickAttackerId, player.id)
@@ -279,20 +317,17 @@ export function TableScreen({ game }: { game: GameApi }) {
       </div>
 
       {drag?.dragging ? (
-        <svg className="attack-drag-layer" aria-hidden="true">
-          <line
-            x1={drag.startX}
-            y1={drag.startY}
-            x2={drag.x}
-            y2={drag.y}
-            className="attack-drag-line"
-          />
-        </svg>
-      ) : null}
-      {drag?.dragging ? (
-        <div className="attack-ghost" style={{ left: drag.x, top: drag.y }}>
-          ⚔️ 攻撃
-        </div>
+        <TargetingArrow
+          origin={{ x: drag.originX, y: drag.originY }}
+          tip={
+            (drag.hoverId ? seatCenter(drag.hoverId) : null) ?? {
+              x: drag.x,
+              y: drag.y,
+            }
+          }
+          tone={attackToneOf(modsOf(combatMods, drag.attackerId))}
+          locked={!!drag.hoverId}
+        />
       ) : null}
 
       <div className="dock">

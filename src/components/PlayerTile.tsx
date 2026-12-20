@@ -1,4 +1,5 @@
 import type { PointerEvent } from 'react'
+import { attackToneOf, combatEffectLabel } from '../game/combat'
 import { themeOf } from '../game/defaults'
 import { maxCommanderDamage } from '../game/engine'
 import { formatDelta } from '../game/ids'
@@ -24,7 +25,7 @@ interface PlayerTileProps {
   onOpenSheet: () => void
   onOpenKeypad: () => void
   onHeckle: (text: string) => void
-  onToggleMod: (key: keyof CombatMods) => void
+  onCycleMod: () => void
   onAttackPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
   onPickTarget: () => void
 }
@@ -46,7 +47,7 @@ export function PlayerTile({
   onOpenSheet,
   onOpenKeypad,
   onHeckle,
-  onToggleMod,
+  onCycleMod,
   onAttackPointerDown,
   onPickTarget,
 }: PlayerTileProps) {
@@ -56,6 +57,8 @@ export function PlayerTile({
   const cmdr = maxCommanderDamage(player)
   const manaShown = MANA_COLORS.filter((color) => player.mana[color] > 0)
   const room = roomById(player.undercityRoom)
+  const effectLabel = combatEffectLabel(combatMods)
+  const effectTone = attackToneOf(combatMods)
 
   return (
     <article
@@ -174,6 +177,7 @@ export function PlayerTile({
           <button
             type="button"
             className="attack-handle"
+            data-attack-origin={player.id}
             aria-label={`${player.name} の攻撃。ドラッグするかタップして対象を選ぶ`}
             onPointerDown={onAttackPointerDown}
           >
@@ -182,27 +186,11 @@ export function PlayerTile({
           </button>
           <button
             type="button"
-            className={`mod-pill ${combatMods.commander ? 'on' : ''}`}
-            aria-pressed={combatMods.commander}
-            onClick={() => onToggleMod('commander')}
+            className={`mod-pill effect-pill tone-${effectTone} ${effectTone !== 'none' ? 'on' : ''}`}
+            aria-label={`${player.name} の攻撃効果。タップで切り替え。現在 ${effectLabel}`}
+            onClick={onCycleMod}
           >
-            👑 統率
-          </button>
-          <button
-            type="button"
-            className={`mod-pill ${combatMods.lifelink ? 'on' : ''}`}
-            aria-pressed={combatMods.lifelink}
-            onClick={() => onToggleMod('lifelink')}
-          >
-            ❤️ 絆魂
-          </button>
-          <button
-            type="button"
-            className={`mod-pill ${combatMods.infect ? 'on' : ''}`}
-            aria-pressed={combatMods.infect}
-            onClick={() => onToggleMod('infect')}
-          >
-            ☠️ 毒
+            {effectLabel}
           </button>
         </div>
       ) : null}
