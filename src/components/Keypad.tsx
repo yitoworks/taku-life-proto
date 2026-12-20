@@ -49,10 +49,21 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
         <header className="sheet-head">
           <h2>{playerName} のライフ</h2>
           <button type="button" className="ghost-btn" onClick={onCancel}>
-            閉じる
+            キャンセル
           </button>
         </header>
         <div className="sheet-body">
+          <div className="keypad-hero" aria-live="polite">
+            <strong className="keypad-hero-value">
+              {mode === 'delta' ? (sign < 0 ? '−' : '+') : ''}
+              {raw || '—'}
+            </strong>
+            <div className="keypad-subreadout">
+              <span>
+                {playerName}：{currentLife} → {preview}
+              </span>
+            </div>
+          </div>
           <div className="seg">
             <button
               type="button"
@@ -83,16 +94,6 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
               </button>
             </div>
           ) : null}
-          <div className="keypad-readout">
-            <span>いま {currentLife}</span>
-            <strong>
-              {mode === 'delta' ? (sign < 0 ? '−' : '+') : ''}
-              {raw || '—'}
-            </strong>
-            <span>
-              いま {currentLife} → 結果 {preview}
-            </span>
-          </div>
           <div className="keypad-grid">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
               <button key={digit} type="button" onClick={() => push(digit)}>

@@ -357,7 +357,9 @@ input { user-select: text; }
   padding: 8px 0;
   box-shadow: 0 8px 12px rgba(20, 25, 22, 0.92);
 }
-.sheet-head h2 { margin: 0; font-size: 20px; }
+.sheet-head h2 { margin: 0; font-size: 20px; min-width: 0; line-height: 1.25; }
+.sheet-head .ghost-btn { flex: 0 0 auto; white-space: nowrap; }
+.keypad-panel .sheet-head h2 { font-size: 16px; }
 .sheet-body { display: grid; gap: 12px; }
 .toggle { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .step-row, .life-edit {
@@ -427,6 +429,27 @@ input { user-select: text; }
   margin-top: 6px;
 }
 
+.keypad-hero {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 4px 0 2px;
+}
+.keypad-hero-value {
+  font-size: clamp(56px, 16vw, 72px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.keypad-subreadout {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 .keypad-readout { display: grid; justify-items: center; gap: 4px; }
 .keypad-readout strong { font-size: 48px; font-variant-numeric: tabular-nums; }
 .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -448,10 +471,10 @@ input { user-select: text; }
 
 .combat-bar {
   z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 10px 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 12px 12px;
   pointer-events: auto;
 }
 .attack-handle, .mod-pill {
@@ -479,27 +502,38 @@ input { user-select: text; }
   outline: 2px solid var(--gold);
   background: rgba(212,176,96,0.18);
 }
-.compact .combat-bar {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 0 8px 8px;
-  gap: 4px;
+.effect-pill { width: 100%; }
+.effect-pill.tone-commander.on {
+  outline-color: #e4c36d;
+  background: rgba(228, 195, 109, 0.2);
 }
-.compact .attack-handle {
-  grid-column: 1 / -1;
-  justify-content: center;
+.effect-pill.tone-lifelink.on {
+  outline-color: #ff8d9a;
+  background: rgba(255, 109, 125, 0.2);
+}
+.effect-pill.tone-infect.on {
+  outline-color: #73e0a4;
+  background: rgba(62, 232, 154, 0.18);
+}
+.compact .combat-bar {
+  grid-template-columns: 1fr 1fr;
+  padding: 0 8px 8px;
+  gap: 6px;
 }
 .compact .attack-handle, .compact .mod-pill {
   min-height: 34px;
-  padding: 4px 2px;
-  font-size: 10px;
+  padding: 4px 6px;
+  font-size: 11px;
   justify-content: center;
+  width: 100%;
 }
-.compact .mod-pill { width: 100%; }
 
 .tile.targeting { box-shadow: inset 0 0 0 2px var(--gold); }
 .tile.targetable { box-shadow: inset 0 0 0 2px #73e0a4; }
-.tile.drop-hover { box-shadow: inset 0 0 0 3px #ffe08a, 0 0 0 3px rgba(255,224,138,0.35); }
+.tile.drop-hover {
+  box-shadow: inset 0 0 0 3px #ffe08a, 0 0 0 4px rgba(255,224,138,0.45), 0 0 22px rgba(255,224,138,0.35);
+  filter: brightness(1.08);
+}
 .target-hit {
   position: absolute;
   inset: 0;
@@ -533,38 +567,31 @@ input { user-select: text; }
   height: 100%;
   z-index: 15;
   pointer-events: none;
+  overflow: visible;
 }
-.attack-drag-line {
-  stroke: #ffe08a;
-  stroke-width: 3;
-  stroke-dasharray: 8 6;
+.attack-arrow-glow {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+  opacity: 0.55;
 }
-.attack-ghost {
-  position: fixed;
-  z-index: 16;
-  transform: translate(-50%, -120%);
-  pointer-events: none;
-  background: #1a1408;
-  color: #ffe08a;
-  border: 1px solid #ffe08a;
-  border-radius: 999px;
-  padding: 8px 12px;
-  font-weight: 700;
+.attack-arrow-line {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
 }
-.attack-preview {
-  display: grid;
-  gap: 10px;
+.attack-drag-layer.locked .attack-arrow-line { stroke-width: 4.5; }
+.attack-arrow-origin { opacity: 0.95; }
+.attack-arrow-lock {
+  fill: none;
+  stroke-width: 2.5;
+  opacity: 0.9;
 }
-.attack-preview > div {
-  display: grid;
-  gap: 4px;
-  padding: 12px;
-  border-radius: 16px;
-  border: 1px solid var(--line);
-  background: rgba(255,255,255,0.03);
+.attack-arrow-head {
+  stroke-width: 1.25;
+  stroke-linejoin: round;
 }
-.attack-preview small { color: var(--muted); }
-.attack-preview strong { font-size: 20px; }
+.attack-drag-layer.locked .attack-arrow-head { stroke-width: 1.75; }
 .mod-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .mod-row .mod-pill { width: 100%; justify-content: center; }
 .gimmick-chips { display: flex; flex-wrap: wrap; gap: 8px; }
