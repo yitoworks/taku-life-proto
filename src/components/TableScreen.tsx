@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { formatTime } from '../game/ids'
 import { timeWalkConfirmLabel } from '../game/labels'
 import { layoutClass, orderedSeats } from '../game/layout'
-import { previewSummary } from '../game/logView'
 import type { GameApi } from '../hooks/useGame'
 import { useIdle } from '../hooks/useIdle'
 import { useWakeLock } from '../hooks/useWakeLock'
@@ -260,21 +258,35 @@ export function TableScreen({ game }: { game: GameApi }) {
   }
 
   const confirmTimeWalk = () => {
-    if (previewIndex === null) return
+    if (previewIndex === null || previewIndex === record.cursor) return
     game.rewindTo(previewIndex)
     setPreviewIndex(null)
     setOverlay(null)
   }
 
+  const stepPreview = (delta: number) => {
+    setPreviewIndex((current) => {
+      if (current === null) return current
+      return Math.max(0, Math.min(record.frames.length - 1, current + delta))
+    })
+  }
+
+  const hideHub = previewing || targeting
+
   return (
     <div
-      className={`table-app players-${viewSnap.players.length} ${record.setup.mode === 'solo' ? 'solo' : ''} ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''} ${previewing ? 'is-preview' : ''}`}
+      className={`table-app players-${viewSnap.players.length} ${record.setup.mode === 'solo' ? 'solo' : ''} ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''} ${pickAttackerId && !previewing ? 'is-picking' : ''} ${previewing ? 'is-preview' : ''}`}
     >
       {pickAttacker && !previewing ? (
-        <div className="target-banner">
+        <div className="target-banner" role="status">
           <span>{pickAttacker.name} の攻撃先をタップ</span>
-          <button type="button" className="ghost-btn" onClick={() => setPickAttackerId(null)}>
-            キャンセル
+          <button
+            type="button"
+            className="target-cancel"
+            aria-label="キャンセル"
+            onClick={() => setPickAttackerId(null)}
+          >
+            ×
           </button>
         </div>
       ) : null}
@@ -348,7 +360,7 @@ export function TableScreen({ game }: { game: GameApi }) {
         />
       ) : null}
 
-      {previewing ? null : (
+      {hideHub ? null : (
         <button
           type="button"
           className={`center-hub ${record.setup.mode === 'solo' ? 'solo' : ''}`}
@@ -362,20 +374,47 @@ export function TableScreen({ game }: { game: GameApi }) {
         </button>
       )}
 
-      {previewFrame ? (
-        <div className="preview-bar" role="status">
-          <div>
-            <strong>盤面プレビュー</strong>
-            <p>
-              {previewSummary(previewFrame)} · {formatTime(previewFrame.event.at)}
-            </p>
+      {previewFrame && previewIndex !== null ? (
+        <div className="preview-dock" role="status" aria-label="盤面プレビュー">
+          <div className="preview-nav">
+            <button
+              type="button"
+              className="preview-step"
+              aria-label="前の盤面"
+              disabled={previewIndex <= 0}
+              onClick={() => stepPreview(-1)}
+            >
+              ◀
+            </button>
+            <span className="preview-frame">
+              {previewIndex + 1} / {record.frames.length}
+            </span>
+            <button
+              type="button"
+              className="preview-step"
+              aria-label="次の盤面"
+              disabled={previewIndex >= record.frames.length - 1}
+              onClick={() => stepPreview(1)}
+            >
+              ▶
+            </button>
           </div>
-          <div className="preview-bar-actions">
-            <button type="button" className="primary-btn" onClick={confirmTimeWalk}>
+          <div className="preview-actions">
+            <button
+              type="button"
+              className="preview-walk"
+              disabled={previewIndex === record.cursor}
+              onClick={confirmTimeWalk}
+            >
               {timeWalkConfirmLabel(game.settings.humor)}
             </button>
-            <button type="button" className="ghost-btn" onClick={exitPreviewToLog}>
-              ログに戻る
+            <button
+              type="button"
+              className="preview-exit"
+              aria-label="ログに戻る"
+              onClick={exitPreviewToLog}
+            >
+              ×
             </button>
           </div>
         </div>
