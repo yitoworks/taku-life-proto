@@ -57,3 +57,7 @@ export function defaultRotation(
 export function nextRotation(rotation: Rotation): Rotation {
   return ((rotation + 90) % 360) as Rotation
 }
+
+export function isSidewaysRotation(rotation: Rotation): boolean {
+  return rotation === 90 || rotation === 270
+}

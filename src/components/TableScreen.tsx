@@ -278,7 +278,14 @@ export function TableScreen({ game }: { game: GameApi }) {
       className={`table-app players-${viewSnap.players.length} ${record.setup.mode === 'solo' ? 'solo' : ''} ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''} ${pickAttackerId && !previewing ? 'is-picking' : ''} ${previewing ? 'is-preview' : ''}`}
     >
       {pickAttacker && !previewing ? (
-        <div className="target-banner" role="status">
+        <div
+          className={`target-banner r${pickAttacker.rotation}`}
+          role="status"
+          data-rotation={pickAttacker.rotation}
+          style={{
+            transform: `translate(-50%, -50%) rotate(${pickAttacker.rotation}deg)`,
+          }}
+        >
           <span>{pickAttacker.name} の攻撃先をタップ</span>
           <button
             type="button"
@@ -459,6 +466,7 @@ export function TableScreen({ game }: { game: GameApi }) {
         <Keypad
           playerName={keypadPlayer.name}
           currentLife={keypadPlayer.life}
+          rotation={keypadPlayer.rotation}
           onCancel={() => setOverlay(null)}
           onSet={(value) => {
             game.setLifeExact(keypadPlayer.id, value)
@@ -474,6 +482,7 @@ export function TableScreen({ game }: { game: GameApi }) {
         <AttackKeypad
           attacker={attackAttacker}
           defender={attackDefender}
+          rotation={attackAttacker.rotation}
           onCancel={() => setOverlay(null)}
           onConfirm={confirmAttack}
         />
