@@ -526,6 +526,134 @@ input { user-select: text; }
 .sheet-head h2 { margin: 0; font-size: 20px; min-width: 0; line-height: 1.25; }
 .sheet-head .ghost-btn { flex: 0 0 auto; white-space: nowrap; }
 .keypad-panel .sheet-head h2 { font-size: 16px; }
+.sheet-root.keypad-root {
+  display: block;
+  align-items: unset;
+}
+.keypad-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  padding: 10px 14px 14px;
+  transform-origin: center center;
+}
+.keypad-panel.portrait {
+  width: min(400px, calc(100vw - 24px));
+}
+.keypad-panel.sideways {
+  width: min(560px, calc(100dvh - 32px));
+  height: calc(100dvw - 24px);
+  max-height: calc(100dvw - 24px);
+  padding: 12px;
+  overflow: hidden;
+}
+.keypad-panel .sheet-head {
+  position: static;
+  box-shadow: none;
+  padding: 4px 0 8px;
+}
+.keypad-landscape {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  gap: 10px;
+  align-items: stretch;
+  min-height: 0;
+  height: 100%;
+}
+.keypad-landscape-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  min-width: 0;
+  align-content: stretch;
+}
+.attack-landscape .keypad-landscape-main {
+  grid-template-rows: auto auto auto auto;
+  align-content: start;
+  gap: 6px;
+}
+.keypad-landscape .sheet-head {
+  padding: 0;
+  gap: 6px;
+}
+.keypad-landscape .sheet-head h2 {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.keypad-landscape .ghost-btn {
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+.keypad-landscape .keypad-hero {
+  gap: 4px;
+  padding: 0;
+  align-content: center;
+}
+.keypad-landscape .keypad-input.calc {
+  min-height: 48px;
+  padding: 4px 10px 6px;
+}
+.keypad-landscape .keypad-input .keypad-hero-value {
+  font-size: 32px;
+}
+.keypad-landscape .keypad-input .keypad-hero-value.expr {
+  font-size: 16px;
+}
+.keypad-landscape .keypad-placeholder {
+  font-size: 32px;
+}
+.keypad-landscape .keypad-hero-value {
+  font-size: 36px;
+}
+.keypad-landscape .keypad-subreadout {
+  font-size: 11px;
+}
+.keypad-landscape .keypad-calc,
+.keypad-landscape .keypad-grid {
+  gap: 6px;
+  align-content: center;
+}
+.keypad-landscape .keypad-calc button,
+.keypad-landscape .keypad-grid button {
+  height: 56px;
+  min-height: 52px;
+  font-size: 22px;
+  border-radius: 12px;
+}
+.keypad-landscape .primary-btn {
+  min-height: 46px;
+  padding: 8px 10px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+.keypad-landscape .mod-row {
+  gap: 6px;
+}
+.keypad-landscape .mod-pill {
+  min-height: 36px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.keypad-landscape .seg {
+  margin-top: 0;
+  gap: 4px;
+}
+.keypad-landscape .seg button {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 11px;
+  flex: 1;
+}
 .sheet-body { display: grid; gap: 12px; }
 .toggle { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .step-row, .life-edit {
@@ -850,6 +978,7 @@ input { user-select: text; }
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
+  transform-origin: center center;
   z-index: 18;
   display: flex;
   align-items: center;
@@ -1153,5 +1282,10 @@ input { user-select: text; }
 @media (min-width: 900px) {
   .sheet-root { align-items: center; justify-items: center; }
   .sheet-panel { width: min(560px, 92vw); border-radius: 24px; }
+  .keypad-panel.portrait { width: min(400px, calc(100vw - 24px)); }
+  .keypad-panel.sideways {
+    width: min(560px, calc(100dvh - 32px));
+    height: calc(100dvw - 24px);
+  }
   .life-num { font-size: clamp(72px, 8vw, 128px); }
 }

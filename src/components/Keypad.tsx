@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isSidewaysRotation } from '../game/layout'
+import type { Rotation } from '../types'
 
 type Op = '+' | '−' | '×' | '÷'
 type Token = { kind: 'num'; value: string } | { kind: 'op'; value: Op }
@@ -6,6 +8,7 @@ type Token = { kind: 'num'; value: string } | { kind: 'op'; value: Op }
 interface KeypadProps {
   playerName: string
   currentLife: number
+  rotation?: Rotation
   onCancel: () => void
   onSet: (value: number) => void
   onDelta: (delta: number) => void
@@ -93,7 +96,14 @@ function appendDigit(tokens: Token[], digit: string): Token[] {
   return [...tokens, { kind: 'num', value: digit }]
 }
 
-export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: KeypadProps) {
+export function Keypad({
+  playerName,
+  currentLife,
+  rotation = 0,
+  onCancel,
+  onSet,
+  onDelta,
+}: KeypadProps) {
   const [tokens, setTokens] = useState<Token[]>([])
   const [fromCurrent, setFromCurrent] = useState(false)
 
@@ -204,78 +214,109 @@ export function Keypad({ playerName, currentLife, onCancel, onSet, onDelta }: Ke
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  const sideways = isSidewaysRotation(rotation)
+  const header = (
+    <header className="sheet-head">
+      <h2>{playerName} のライフ</h2>
+      <button type="button" className="ghost-btn" onClick={onCancel}>
+        キャンセル
+      </button>
+    </header>
+  )
+  const hero = (
+    <div className="keypad-hero" aria-live="polite">
+      <div
+        className={`keypad-input calc ${empty ? 'awaiting' : ''} ${evaluated.invalid ? 'invalid' : ''}`}
+        role="textbox"
+        aria-readonly="true"
+        aria-label={empty ? `現在のライフ ${currentLife}` : `入力中 ${expr}`}
+      >
+        {empty ? <span className="keypad-placeholder">{currentLife}</span> : null}
+        {!empty ? (
+          <strong className={`keypad-hero-value ${singleNumber ? '' : 'expr'}`}>{expr}</strong>
+        ) : null}
+        <span className="keypad-caret" aria-hidden="true" />
+      </div>
+      <div className="keypad-subreadout">
+        <span>
+          {playerName}：{currentLife} → {evaluated.invalid ? '—' : preview}
+        </span>
+      </div>
+    </div>
+  )
+  const calc = (
+    <div className="keypad-calc">
+      {['7', '8', '9'].map((digit) => (
+        <button key={digit} type="button" onClick={() => pushDigit(digit)}>
+          {digit}
+        </button>
+      ))}
+      <button type="button" className="op" onClick={() => pushOp('÷')}>
+        ÷
+      </button>
+      {['4', '5', '6'].map((digit) => (
+        <button key={digit} type="button" onClick={() => pushDigit(digit)}>
+          {digit}
+        </button>
+      ))}
+      <button type="button" className="op" onClick={() => pushOp('×')}>
+        ×
+      </button>
+      {['1', '2', '3'].map((digit) => (
+        <button key={digit} type="button" onClick={() => pushDigit(digit)}>
+          {digit}
+        </button>
+      ))}
+      <button type="button" className="op" onClick={() => pushOp('−')}>
+        −
+      </button>
+      <button type="button" onClick={reset}>
+        C
+      </button>
+      <button type="button" onClick={() => pushDigit('0')}>
+        0
+      </button>
+      <button type="button" onClick={backspace}>
+        ⌫
+      </button>
+      <button type="button" className="op" onClick={() => pushOp('+')}>
+        +
+      </button>
+    </div>
+  )
+  const confirmBtn = (
+    <button type="button" className="primary-btn" disabled={!complete} onClick={confirm}>
+      ログに残して確定
+    </button>
+  )
+
   return (
-    <div className="sheet-root" role="dialog" aria-modal="true" aria-label="ライフ入力">
+    <div className="sheet-root keypad-root" role="dialog" aria-modal="true" aria-label="ライフ入力">
       <button type="button" className="sheet-backdrop" aria-label="閉じる" onClick={onCancel} />
-      <div className="sheet-panel keypad-panel">
-        <header className="sheet-head">
-          <h2>{playerName} のライフ</h2>
-          <button type="button" className="ghost-btn" onClick={onCancel}>
-            キャンセル
-          </button>
-        </header>
-        <div className="sheet-body">
-          <div className="keypad-hero" aria-live="polite">
-            <div
-              className={`keypad-input calc ${empty ? 'awaiting' : ''} ${evaluated.invalid ? 'invalid' : ''}`}
-              role="textbox"
-              aria-readonly="true"
-              aria-label={empty ? `現在のライフ ${currentLife}` : `入力中 ${expr}`}
-            >
-              {empty ? <span className="keypad-placeholder">{currentLife}</span> : null}
-              {!empty ? (
-                <strong className={`keypad-hero-value ${singleNumber ? '' : 'expr'}`}>{expr}</strong>
-              ) : null}
-              <span className="keypad-caret" aria-hidden="true" />
+      <div
+        className={`sheet-panel keypad-panel r${rotation} ${sideways ? 'sideways' : 'portrait'}`}
+        data-rotation={rotation}
+        style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}
+      >
+        {sideways ? (
+          <div className="keypad-landscape">
+            <div className="keypad-landscape-main">
+              {header}
+              {hero}
+              {confirmBtn}
             </div>
-            <div className="keypad-subreadout">
-              <span>
-                {playerName}：{currentLife} → {evaluated.invalid ? '—' : preview}
-              </span>
+            {calc}
+          </div>
+        ) : (
+          <>
+            {header}
+            <div className="sheet-body">
+              {hero}
+              {calc}
+              {confirmBtn}
             </div>
-          </div>
-          <div className="keypad-calc">
-            {['7', '8', '9'].map((digit) => (
-              <button key={digit} type="button" onClick={() => pushDigit(digit)}>
-                {digit}
-              </button>
-            ))}
-            <button type="button" className="op" onClick={() => pushOp('÷')}>
-              ÷
-            </button>
-            {['4', '5', '6'].map((digit) => (
-              <button key={digit} type="button" onClick={() => pushDigit(digit)}>
-                {digit}
-              </button>
-            ))}
-            <button type="button" className="op" onClick={() => pushOp('×')}>
-              ×
-            </button>
-            {['1', '2', '3'].map((digit) => (
-              <button key={digit} type="button" onClick={() => pushDigit(digit)}>
-                {digit}
-              </button>
-            ))}
-            <button type="button" className="op" onClick={() => pushOp('−')}>
-              −
-            </button>
-            <button type="button" onClick={reset}>
-              C
-            </button>
-            <button type="button" onClick={() => pushDigit('0')}>
-              0
-            </button>
-            <button type="button" onClick={backspace}>
-              ⌫
-            </button>
-            <button type="button" className="op" onClick={() => pushOp('+')}>
-              +
-            </button>
-          </div>
-          <button type="button" className="primary-btn" disabled={!complete} onClick={confirm}>
-            ログに残して確定
-          </button>
-        </div>
+          </>
+        )}
       </div>
     </div>
   )
