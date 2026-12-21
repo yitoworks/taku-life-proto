@@ -120,15 +120,3 @@ export function presentLog(frame: Frame): LogPresentation {
 
   return { actor, related, chips, note }
 }
-
-export function previewSummary(frame: Frame): string {
-  const presented = presentLog(frame)
-  const names = [presented.actor?.name, presented.related?.name].filter(Boolean).join(' ⚔️ ')
-  const values = presented.chips
-    .filter((chip) => chip.kind === 'value')
-    .map((chip) => chip.text)
-    .join(' ')
-  if (names && values) return `${names} ${values}`
-  if (names) return `${names} · ${frame.event.summary}`
-  return frame.event.summary
-}

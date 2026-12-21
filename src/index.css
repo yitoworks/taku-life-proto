@@ -163,7 +163,7 @@ input { user-select: text; }
   margin: 14px 0;
 }
 .panel-block h3 { margin: 0 0 8px; }
-.choice-row, .theme-row, .rot-row, .stepper, .setup-actions, .log-toolbar, .seg {
+.choice-row, .theme-row, .stepper, .setup-actions, .log-toolbar, .seg {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
@@ -175,7 +175,7 @@ input { user-select: text; }
   padding: 12px 0 calc(8px + var(--safe-bottom));
   background: linear-gradient(transparent, var(--felt) 28%);
 }
-.choice-row button, .theme-row button, .rot-row button, .stepper button, .seg button, .hub-grid button, .dice-grid button, .choice-col button, .room-actions button {
+.choice-row button, .theme-row button, .stepper button, .seg button, .hub-grid button, .dice-grid button, .choice-col button, .room-actions button {
   border: 1px solid var(--line);
   background: #18211c;
   border-radius: 14px;
@@ -184,7 +184,7 @@ input { user-select: text; }
 }
 .choice-row button { flex: 1; min-width: 96px; display: grid; gap: 4px; }
 .choice-row small { color: var(--muted); }
-.on, .choice-row button.on, .theme-row button.on, .rot-row button.on, .seg button.on, .stepper button.on {
+.on, .choice-row button.on, .theme-row button.on, .seg button.on, .stepper button.on {
   outline: 2px solid var(--gold);
 }
 .stepper > div { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -275,13 +275,18 @@ input { user-select: text; }
   border-radius: 50%;
   padding: 0;
 }
-.table-app.is-targeting .center-hub { pointer-events: none; opacity: 0.35; }
-.table-app.players-3 .center-hub { top: 47.6%; }
+.table-app.players-3 .center-hub,
+.table-app.players-3 .preview-dock,
+.table-app.players-3 .target-banner { top: 47.6%; }
 .table {
   display: grid;
   gap: 20px;
   min-height: 0;
   height: 100%;
+}
+.table-app.is-preview .table,
+.table-app.is-picking .table {
+  gap: 76px;
 }
 .layout-solo { grid-template-columns: 1fr; }
 .layout-faceoff { grid-template-rows: 1fr 1fr; }
@@ -841,21 +846,42 @@ input { user-select: text; }
   letter-spacing: 0.08em;
 }
 .target-banner {
-  position: absolute;
-  top: calc(10px + var(--safe-top));
-  left: 12px;
-  right: 12px;
-  z-index: 8;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 18;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 6px;
+  width: max-content;
+  max-width: min(220px, calc(100vw - 28px));
+  padding: 4px 4px 4px 10px;
   border-radius: 16px;
-  background: rgba(12, 16, 14, 0.94);
-  border: 1px solid var(--gold);
+  background: rgba(12, 16, 14, 0.92);
+  border: 1px solid rgba(212, 176, 96, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
 }
-.target-banner .ghost-btn { min-height: 40px; padding: 8px 12px; }
+.target-banner span {
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.target-cancel {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 18px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
 .attack-drag-layer {
   position: fixed;
   inset: 0;
@@ -982,7 +1008,6 @@ input { user-select: text; }
 .tile-detail .field { margin-top: 8px; font-size: 12px; }
 .tile-detail .field input { padding: 8px; }
 .tile-detail .theme-row button,
-.tile-detail .rot-row button,
 .tile-detail .gimmick-chips button {
   min-height: 34px;
   padding: 6px 8px;
@@ -998,24 +1023,76 @@ input { user-select: text; }
   .tile-detail .panel-block { margin: 6px 0; padding: 8px; }
 }
 
-.preview-bar {
+.preview-dock {
   position: fixed;
-  left: 12px;
-  right: 12px;
-  top: calc(10px + var(--safe-top));
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 18;
   display: grid;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 18px;
-  background: rgba(12, 16, 14, 0.96);
-  border: 1px solid var(--gold);
-  box-shadow: 0 12px 28px rgba(0,0,0,0.4);
+  gap: 4px;
+  width: max-content;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(12, 16, 14, 0.92);
+  border: 1px solid rgba(212, 176, 96, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
 }
-.preview-bar p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
-.preview-bar-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.preview-bar .primary-btn, .preview-bar .ghost-btn { min-height: 44px; }
-.table-app.is-preview .table { padding-top: 92px; }
+.table-app.solo .preview-dock {
+  top: auto;
+  bottom: calc(16px + var(--safe-bottom));
+  transform: translateX(-50%);
+}
+.preview-nav {
+  display: grid;
+  grid-template-columns: 40px minmax(40px, auto) 40px;
+  align-items: center;
+  gap: 2px;
+}
+.preview-step,
+.preview-exit {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.preview-step:disabled,
+.preview-walk:disabled {
+  opacity: 0.38;
+}
+.preview-frame {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.preview-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+}
+.preview-walk {
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--gold);
+  color: #1a1408;
+  font-size: 12px;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.preview-exit {
+  font-size: 18px;
+}
 
 @container (max-height: 260px) {
   .tile-head,
@@ -1068,7 +1145,9 @@ input { user-select: text; }
   .layout-side { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .setup-preview-table.layout-side { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
   .layout-cmd-6 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
-  .table-app.players-6 .center-hub { top: 33.33%; }
+  .table-app.players-6 .center-hub,
+  .table-app.players-6 .preview-dock,
+  .table-app.players-6 .target-banner { top: 33.33%; }
   .setup-preview:has(.layout-cmd-6) .setup-preview-hub { top: 33.33%; }
 }
 @media (min-width: 900px) {

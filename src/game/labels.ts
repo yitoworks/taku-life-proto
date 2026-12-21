@@ -7,7 +7,7 @@ export function boardPreviewLabel(): string {
 }
 
 export function timeWalkConfirmLabel(humor: boolean): string {
-  return humor ? 'ここへ Time Walk' : 'この盤面に戻す'
+  return humor ? 'Time Walk' : '戻す'
 }
 
 export function cantLoseLabel(humor: boolean): string {

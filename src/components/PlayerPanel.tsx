@@ -3,7 +3,7 @@ import { cantLoseLabel } from '../game/labels'
 import { nextRotation } from '../game/layout'
 import { RING_LEVELS, roomById, SOLO_OPPONENT_ID, SPEED_HINTS, UNDERCITY_ROOMS } from '../game/mechanics'
 import type { GameApi } from '../hooks/useGame'
-import type { GameMode, Player, Rotation } from '../types'
+import type { GameMode, Player } from '../types'
 import { MANA_COLORS, MANA_LABEL, SEAT_THEMES } from '../types'
 
 type DetailTab = 'combat' | 'gimmick' | 'seat'
@@ -422,22 +422,11 @@ export function PlayerPanel({ game, player, mode, onClose, onKeypad }: PlayerPan
                 <button
                   type="button"
                   className="primary-btn"
+                  aria-label={`席を回転。現在 ${player.rotation}°`}
                   onClick={() => game.changePlayerMeta(player.id, { rotation: nextRotation(player.rotation) })}
                 >
-                  ↻ 90°回転
+                  ↻ 回転
                 </button>
-                <div className="rot-row" role="group" aria-label="席の向き">
-                  {([0, 90, 180, 270] as Rotation[]).map((rotation) => (
-                    <button
-                      key={rotation}
-                      type="button"
-                      className={player.rotation === rotation ? 'on' : ''}
-                      onClick={() => game.changePlayerMeta(player.id, { rotation })}
-                    >
-                      {rotation}°
-                    </button>
-                  ))}
-                </div>
               </div>
             ) : null}
             <label className="field">
