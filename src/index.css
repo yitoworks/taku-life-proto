@@ -348,7 +348,7 @@ input { user-select: text; }
 .zone.plus span { right: 18px; }
 .zone:active { background: rgba(255,255,255,0.05); }
 
-.tile-head, .pills, .life-readout, .defeat, .combat-bar { position: relative; z-index: 2; }
+.tile-head, .pills, .threat-stepper, .life-readout, .defeat, .combat-bar { position: relative; z-index: 2; }
 .tile-head {
   display: flex;
   justify-content: space-between;
@@ -381,7 +381,7 @@ input { user-select: text; }
   pointer-events: none;
   min-height: 28px;
 }
-.pills span {
+.pills > span:not(.threat-chip) {
   font-size: 12px;
   border-radius: 999px;
   padding: 4px 8px;
@@ -390,6 +390,123 @@ input { user-select: text; }
 }
 .pills .hot { color: #ffd2c8; border-color: #ff8d7a; }
 .pills .max { color: #1a1408; background: var(--gold); }
+
+.threat-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(0,0,0,0.28);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 7px;
+  min-height: 22px;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.threat-chip.poison {
+  border-color: rgba(168, 132, 255, 0.55);
+  background: rgba(92, 48, 148, 0.42);
+  color: #f3e9ff;
+}
+.threat-chip.commander {
+  border-color: color-mix(in srgb, var(--chip-accent) 72%, transparent);
+  background: color-mix(in srgb, var(--chip-accent) 22%, rgba(0,0,0,0.42));
+  color: #fff;
+}
+.threat-chip .chip-dot,
+.threat-stepper .chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--chip-accent, currentColor);
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.35);
+  flex: 0 0 auto;
+}
+.threat-chip .chip-partner,
+.threat-stepper .chip-partner {
+  font-size: 10px;
+  opacity: 0.9;
+}
+.threat-chip.hot,
+.threat-stepper.hot {
+  color: #ffe0d6;
+  border-color: #ff8d7a;
+  box-shadow: 0 0 0 1px rgba(255, 141, 122, 0.35);
+}
+.threat-chip.lethal,
+.threat-stepper.lethal {
+  color: #1a0808;
+  background: #ff8d7a;
+  border-color: #ffd2c8;
+}
+.threat-chip.on {
+  outline: 2px solid color-mix(in srgb, var(--chip-accent, var(--tile-accent)) 80%, white);
+}
+.threat-chip.poison.on {
+  outline-color: #d7c2ff;
+}
+.tile.read-only .threat-chip {
+  pointer-events: none;
+}
+
+.threat-stepper {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 8px 0;
+  padding: 3px 4px 3px 8px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--chip-accent, #c9b6ff) 55%, transparent);
+  background: color-mix(in srgb, var(--chip-bg, #1a1224) 70%, rgba(0,0,0,0.55));
+  pointer-events: auto;
+  min-height: 28px;
+}
+.threat-stepper.poison {
+  --chip-accent: #c4a6ff;
+  --chip-bg: #2a1840;
+}
+.threat-stepper-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.threat-stepper-label span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.threat-stepper button {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(0,0,0,0.28);
+  font-size: 16px;
+  line-height: 1;
+  touch-action: manipulation;
+}
+.threat-stepper strong {
+  min-width: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.threat-stepper-close { font-size: 14px; }
 
 .life-readout {
   position: relative;
@@ -431,7 +548,14 @@ input { user-select: text; }
 .compact .tile-actions { justify-content: flex-end; }
 .compact .detail-btn { padding: 5px 8px; min-height: 32px; font-size: 11px; }
 .compact .pills { padding: 6px 8px 0; gap: 4px; }
-.compact .pills span { font-size: 10px; padding: 3px 6px; }
+.compact .pills > span:not(.threat-chip) { font-size: 10px; padding: 3px 6px; }
+.compact .threat-chip { font-size: 10px; padding: 3px 6px; min-height: 20px; gap: 2px; }
+.compact .threat-chip .chip-dot,
+.compact .threat-stepper .chip-dot { width: 6px; height: 6px; }
+.compact .threat-stepper { margin: 3px 6px 0; min-height: 26px; padding: 2px 3px 2px 6px; }
+.compact .threat-stepper button { width: 24px; height: 24px; font-size: 15px; }
+.compact .threat-stepper-label { font-size: 10px; }
+.compact .threat-stepper strong { font-size: 13px; }
 .compact .zone { font-size: 26px; }
 .compact .zone span { bottom: auto; top: 42%; }
 .compact .zone.minus span { left: 8px; }
@@ -1237,6 +1361,12 @@ input { user-select: text; }
   .compact .detail-btn { min-height: 30px; padding: 4px 8px; }
   .pills,
   .compact .pills { padding: 4px 10px 0; min-height: 0; gap: 4px; }
+  .threat-chip,
+  .compact .threat-chip { font-size: 10px; padding: 2px 6px; min-height: 18px; }
+  .threat-stepper,
+  .compact .threat-stepper { margin: 2px 8px 0; min-height: 24px; }
+  .threat-stepper button,
+  .compact .threat-stepper button { width: 22px; height: 22px; font-size: 14px; }
   .life-readout { padding: 2px 8px 4px; }
   .life-num,
   .compact .life-num { font-size: clamp(28px, 24cqh, 52px); }

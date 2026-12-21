@@ -316,6 +316,8 @@ export function TableScreen({ game }: { game: GameApi }) {
             <RotatedSeat key={player.id} rotation={player.rotation} playerId={player.id}>
               <PlayerTile
                 player={player}
+                tablePlayers={viewSnap.players}
+                mode={record.setup.mode}
                 displayLife={previewing ? player.life : livePlayer.life + pendingDelta}
                 pendingDelta={pendingDelta}
                 humor={game.settings.humor}
@@ -347,6 +349,10 @@ export function TableScreen({ game }: { game: GameApi }) {
                 onPickTarget={() => {
                   if (pickAttackerId) openAttack(pickAttackerId, player.id)
                 }}
+                onAdjustPoison={(delta) => game.changeCounter(player.id, 'poison', delta)}
+                onAdjustCommander={(attackerId, slot, delta) =>
+                  game.changeCommanderDamage(player.id, attackerId, slot, delta)
+                }
               />
             </RotatedSeat>
           )
