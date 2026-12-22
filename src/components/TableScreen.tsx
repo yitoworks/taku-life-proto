@@ -108,7 +108,6 @@ export function TableScreen({ game }: { game: GameApi }) {
     overlay?.kind === 'attack' ? snap.players.find((p) => p.id === overlay.attackerId) : null
   const attackDefender =
     overlay?.kind === 'attack' ? snap.players.find((p) => p.id === overlay.defenderId) : null
-  const pickAttacker = pickAttackerId ? snap.players.find((p) => p.id === pickAttackerId) : null
   const turnTracking = game.settings.turnTracking && !previewing
 
   const open = (next: Overlay) => {
@@ -277,26 +276,6 @@ export function TableScreen({ game }: { game: GameApi }) {
     <div
       className={`table-app players-${viewSnap.players.length} ${record.setup.mode === 'solo' ? 'solo' : ''} ${game.settings.dim ? 'dim' : ''} ${targeting ? 'is-targeting' : ''} ${pickAttackerId && !previewing ? 'is-picking' : ''} ${previewing ? 'is-preview' : ''}`}
     >
-      {pickAttacker && !previewing ? (
-        <div
-          className={`target-banner r${pickAttacker.rotation}`}
-          role="status"
-          data-rotation={pickAttacker.rotation}
-          style={{
-            transform: `translate(-50%, -50%) rotate(${pickAttacker.rotation}deg)`,
-          }}
-        >
-          <span>{pickAttacker.name} の攻撃先をタップ</span>
-          <button
-            type="button"
-            className="target-cancel"
-            aria-label="キャンセル"
-            onClick={() => setPickAttackerId(null)}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
       <div
         className={`table ${layoutClass(record.setup.mode, viewSnap.players.length, record.setup.duelLayout)}`}
       >
@@ -327,6 +306,7 @@ export function TableScreen({ game }: { game: GameApi }) {
                 targetable={targetable}
                 dropHover={!previewing && drag?.hoverId === player.id}
                 pickMode={!previewing && !!pickAttackerId}
+                pickAttacker={!previewing && player.id === pickAttackerId}
                 readOnly={previewing}
                 activeTurn={turnTracking && player.id === snap.activePlayerId}
                 detailOpen={detailOpen}
@@ -349,10 +329,12 @@ export function TableScreen({ game }: { game: GameApi }) {
                 onPickTarget={() => {
                   if (pickAttackerId) openAttack(pickAttackerId, player.id)
                 }}
+                onCancelPick={() => setPickAttackerId(null)}
                 onAdjustPoison={(delta) => game.changeCounter(player.id, 'poison', delta)}
                 onAdjustCommander={(attackerId, slot, delta) =>
                   game.changeCommanderDamage(player.id, attackerId, slot, delta)
                 }
+                onAdjustCounter={(key, delta) => game.changeCounter(player.id, key, delta)}
               />
             </RotatedSeat>
           )

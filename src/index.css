@@ -276,16 +276,14 @@ input { user-select: text; }
   padding: 0;
 }
 .table-app.players-3 .center-hub,
-.table-app.players-3 .preview-dock,
-.table-app.players-3 .target-banner { top: 47.6%; }
+.table-app.players-3 .preview-dock { top: 47.6%; }
 .table {
   display: grid;
   gap: 20px;
   min-height: 0;
   height: 100%;
 }
-.table-app.is-preview .table,
-.table-app.is-picking .table {
+.table-app.is-preview .table {
   gap: 76px;
 }
 .layout-solo { grid-template-columns: 1fr; }
@@ -348,7 +346,7 @@ input { user-select: text; }
 .zone.plus span { right: 18px; }
 .zone:active { background: rgba(255,255,255,0.05); }
 
-.tile-head, .pills, .threat-stepper, .life-readout, .defeat, .combat-bar { position: relative; z-index: 2; }
+.tile-head, .pills, .life-readout, .defeat, .combat-bar, .temp-head, .temp-readout, .temp-pick { position: relative; z-index: 2; }
 .tile-head {
   display: flex;
   justify-content: space-between;
@@ -381,15 +379,28 @@ input { user-select: text; }
   pointer-events: none;
   min-height: 28px;
 }
-.pills > span:not(.threat-chip) {
+.pills > span:not(.threat-chip),
+.pills > .counter-chip {
   font-size: 12px;
   border-radius: 999px;
   padding: 4px 8px;
   background: rgba(0,0,0,0.22);
   border: 1px solid rgba(255,255,255,0.08);
 }
+.pills > .counter-chip {
+  pointer-events: auto;
+  margin: 0;
+  color: inherit;
+  font-weight: 700;
+  line-height: 1;
+  min-height: 22px;
+  touch-action: manipulation;
+  white-space: nowrap;
+  border-color: color-mix(in srgb, var(--tile-accent) 42%, rgba(255,255,255,0.12));
+  background: color-mix(in srgb, var(--tile-accent) 14%, rgba(0,0,0,0.28));
+}
 .pills .hot { color: #ffd2c8; border-color: #ff8d7a; }
-.pills .max { color: #1a1408; background: var(--gold); }
+.pills .max { color: #1a1408; background: var(--gold); border-color: var(--gold); }
 
 .threat-chip {
   pointer-events: auto;
@@ -420,7 +431,7 @@ input { user-select: text; }
   color: #fff;
 }
 .threat-chip .chip-dot,
-.threat-stepper .chip-dot {
+.temp-id .chip-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -429,84 +440,125 @@ input { user-select: text; }
   flex: 0 0 auto;
 }
 .threat-chip .chip-partner,
-.threat-stepper .chip-partner {
+.temp-id .chip-partner {
   font-size: 10px;
   opacity: 0.9;
 }
-.threat-chip.hot,
-.threat-stepper.hot {
+.threat-chip.hot {
   color: #ffe0d6;
   border-color: #ff8d7a;
   box-shadow: 0 0 0 1px rgba(255, 141, 122, 0.35);
 }
-.threat-chip.lethal,
-.threat-stepper.lethal {
+.threat-chip.lethal {
   color: #1a0808;
   background: #ff8d7a;
   border-color: #ffd2c8;
 }
-.threat-chip.on {
-  outline: 2px solid color-mix(in srgb, var(--chip-accent, var(--tile-accent)) 80%, white);
-}
-.threat-chip.poison.on {
-  outline-color: #d7c2ff;
-}
-.tile.read-only .threat-chip {
+.tile.read-only .threat-chip,
+.tile.read-only .counter-chip {
   pointer-events: none;
 }
 
-.threat-stepper {
-  z-index: 3;
+.temp-head {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 4px;
-  margin: 4px 8px 0;
-  padding: 3px 4px 3px 8px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--chip-accent, #c9b6ff) 55%, transparent);
-  background: color-mix(in srgb, var(--chip-bg, #1a1224) 70%, rgba(0,0,0,0.55));
-  pointer-events: auto;
-  min-height: 28px;
+  gap: 8px;
+  padding: 16px 12px 0;
+  pointer-events: none;
 }
-.threat-stepper.poison {
-  --chip-accent: #c4a6ff;
-  --chip-bg: #2a1840;
-}
-.threat-stepper-label {
+.temp-id {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  flex: 1;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.temp-id.poison { color: #f3e9ff; }
+.temp-id.attack { color: var(--gold); }
+.temp-id-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.threat-stepper-label span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.threat-stepper button {
+.temp-back,
+.temp-cancel {
+  pointer-events: auto;
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.14);
+  border: 1px solid color-mix(in srgb, var(--tile-accent) 50%, transparent);
   background: rgba(0,0,0,0.28);
-  font-size: 16px;
-  line-height: 1;
+  border-radius: 999px;
+  padding: 8px 12px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 800;
   touch-action: manipulation;
+  white-space: nowrap;
 }
-.threat-stepper strong {
-  min-width: 22px;
-  text-align: center;
+.temp-readout {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  padding: 8px 12px 16px;
+  pointer-events: none;
+}
+.temp-num {
   font-variant-numeric: tabular-nums;
-  font-size: 14px;
+  font-size: clamp(56px, 16vw, 108px);
+  line-height: 0.9;
+  font-weight: 750;
+  letter-spacing: -0.04em;
 }
-.threat-stepper-close { font-size: 14px; }
+.temp-cap {
+  font-size: 18px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--tile-ink) 62%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.temp-readout.hot .temp-num,
+.temp-readout.hot .temp-cap { color: #ffd2c8; }
+.temp-readout.lethal .temp-num,
+.temp-readout.lethal .temp-cap { color: #ff8d7a; }
+.temp-max {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a1408;
+  font-size: 13px;
+  font-weight: 800;
+}
+.temp-pick {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  pointer-events: none;
+}
+.temp-cancel {
+  pointer-events: auto;
+  min-width: min(220px, 72%);
+  min-height: 56px;
+  padding: 12px 20px;
+  font-size: 20px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gold) 22%, rgba(0,0,0,0.35));
+  border-color: rgba(212, 176, 96, 0.55);
+  color: var(--gold);
+}
+.tile.temp-mode .zone span { bottom: 18px; }
+.compact .temp-head { padding: 12px 8px 0; gap: 6px; }
+.compact .temp-id { font-size: 13px; }
+.compact .temp-back { min-height: 32px; padding: 5px 8px; font-size: 11px; }
+.compact .temp-num { font-size: clamp(40px, 10vw, 64px); }
+.compact .temp-cap { font-size: 14px; }
+.compact .temp-cancel { min-height: 44px; font-size: 16px; min-width: min(180px, 78%); }
+.compact .tile.temp-mode .zone { font-size: 26px; }
+.compact .tile.temp-mode .zone span { bottom: auto; top: 42%; }
 
 .life-readout {
   position: relative;
@@ -548,14 +600,11 @@ input { user-select: text; }
 .compact .tile-actions { justify-content: flex-end; }
 .compact .detail-btn { padding: 5px 8px; min-height: 32px; font-size: 11px; }
 .compact .pills { padding: 6px 8px 0; gap: 4px; }
-.compact .pills > span:not(.threat-chip) { font-size: 10px; padding: 3px 6px; }
+.compact .pills > span:not(.threat-chip),
+.compact .pills > .counter-chip { font-size: 10px; padding: 3px 6px; min-height: 20px; }
 .compact .threat-chip { font-size: 10px; padding: 3px 6px; min-height: 20px; gap: 2px; }
 .compact .threat-chip .chip-dot,
-.compact .threat-stepper .chip-dot { width: 6px; height: 6px; }
-.compact .threat-stepper { margin: 3px 6px 0; min-height: 26px; padding: 2px 3px 2px 6px; }
-.compact .threat-stepper button { width: 24px; height: 24px; font-size: 15px; }
-.compact .threat-stepper-label { font-size: 10px; }
-.compact .threat-stepper strong { font-size: 13px; }
+.compact .temp-id .chip-dot { width: 6px; height: 6px; }
 .compact .zone { font-size: 26px; }
 .compact .zone span { bottom: auto; top: 42%; }
 .compact .zone.minus span { left: 8px; }
@@ -1097,44 +1146,6 @@ input { user-select: text; }
   font-weight: 700;
   letter-spacing: 0.08em;
 }
-.target-banner {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  transform-origin: center center;
-  z-index: 18;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: max-content;
-  max-width: min(220px, calc(100vw - 28px));
-  padding: 4px 4px 4px 10px;
-  border-radius: 16px;
-  background: rgba(12, 16, 14, 0.92);
-  border: 1px solid rgba(212, 176, 96, 0.55);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(10px);
-}
-.target-banner span {
-  min-width: 0;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-.target-cancel {
-  flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
-  font-size: 18px;
-  font-weight: 700;
-  touch-action: manipulation;
-}
 .attack-drag-layer {
   position: fixed;
   inset: 0;
@@ -1363,10 +1374,16 @@ input { user-select: text; }
   .compact .pills { padding: 4px 10px 0; min-height: 0; gap: 4px; }
   .threat-chip,
   .compact .threat-chip { font-size: 10px; padding: 2px 6px; min-height: 18px; }
-  .threat-stepper,
-  .compact .threat-stepper { margin: 2px 8px 0; min-height: 24px; }
-  .threat-stepper button,
-  .compact .threat-stepper button { width: 22px; height: 22px; font-size: 14px; }
+  .pills > .counter-chip,
+  .compact .pills > .counter-chip { font-size: 10px; padding: 2px 6px; min-height: 18px; }
+  .temp-head,
+  .compact .temp-head { padding: 8px 10px 0; }
+  .temp-back,
+  .compact .temp-back { min-height: 30px; padding: 4px 8px; }
+  .temp-num,
+  .compact .temp-num { font-size: clamp(28px, 24cqh, 52px); }
+  .temp-cancel,
+  .compact .temp-cancel { min-height: 40px; font-size: 15px; }
   .life-readout { padding: 2px 8px 4px; }
   .life-num,
   .compact .life-num { font-size: clamp(28px, 24cqh, 52px); }
@@ -1377,7 +1394,9 @@ input { user-select: text; }
   .zone span,
   .compact .zone span,
   .tile:has(.combat-bar) .zone span,
-  .compact .tile:has(.combat-bar) .zone span {
+  .compact .tile:has(.combat-bar) .zone span,
+  .tile.temp-mode .zone span,
+  .compact .tile.temp-mode .zone span {
     top: 48%;
     bottom: auto;
   }
@@ -1405,8 +1424,7 @@ input { user-select: text; }
   .setup-preview-table.layout-side { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
   .layout-cmd-6 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
   .table-app.players-6 .center-hub,
-  .table-app.players-6 .preview-dock,
-  .table-app.players-6 .target-banner { top: 33.33%; }
+  .table-app.players-6 .preview-dock { top: 33.33%; }
   .setup-preview:has(.layout-cmd-6) .setup-preview-hub { top: 33.33%; }
 }
 @media (min-width: 900px) {
