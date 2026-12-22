@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useMemo, useState, type PointerEvent, type ReactNode } from 'react'
 import { themeOf } from '../game/defaults'
 import { formatDelta } from '../game/ids'
 import { roomById } from '../game/mechanics'
@@ -9,12 +9,25 @@ import {
   type CommanderThreat,
 } from '../game/threats'
 import { useInstantTap } from '../hooks/useInstantTap'
-import type { GameMode, Player } from '../types'
-import { HECKLES, MANA_COLORS } from '../types'
+import type { GameMode, NumericCounter, Player } from '../types'
+import { COUNTER_LABEL, HECKLES, MANA_COLORS } from '../types'
 
-type ThreatEdit =
+type TileCounterKey = Exclude<NumericCounter, 'poison'>
+
+type TempMode =
   | { kind: 'poison' }
   | { kind: 'commander'; attackerId: string; slot: 'primary' | 'partner' }
+  | { kind: 'counter'; key: TileCounterKey }
+
+const TILE_COUNTERS: { key: TileCounterKey; chip: string }[] = [
+  { key: 'energy', chip: 'EN' },
+  { key: 'experience', chip: '経験' },
+  { key: 'rad', chip: 'ラド' },
+  { key: 'commanderTax', chip: '税' },
+  { key: 'storm', chip: '嵐' },
+  { key: 'speed', chip: '速度' },
+  { key: 'ring', chip: '指輪' },
+]
 
 interface PlayerTileProps {
   player: Player
@@ -29,6 +42,7 @@ interface PlayerTileProps {
   targetable: boolean
   dropHover: boolean
   pickMode: boolean
+  pickAttacker?: boolean
   readOnly?: boolean
   activeTurn?: boolean
   detailOpen?: boolean
@@ -39,8 +53,10 @@ interface PlayerTileProps {
   onHeckle: (text: string) => void
   onAttackPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
   onPickTarget: () => void
+  onCancelPick?: () => void
   onAdjustPoison: (delta: number) => void
   onAdjustCommander: (attackerId: string, slot: 'primary' | 'partner', delta: number) => void
+  onAdjustCounter: (key: TileCounterKey, delta: number) => void
 }
 
 function stopTileTap(event: { stopPropagation: () => void }) {
@@ -57,6 +73,10 @@ function commanderValueOf(player: Player, attackerId: string, slot: 'primary' | 
   return player.commanderDamage[attackerId]?.[slot] ?? 0
 }
 
+function counterValueOf(player: Player, key: TileCounterKey): number {
+  return player[key]
+}
+
 export function PlayerTile({
   player,
   tablePlayers,
@@ -70,6 +90,7 @@ export function PlayerTile({
   targetable,
   dropHover,
   pickMode,
+  pickAttacker = false,
   readOnly = false,
   activeTurn = false,
   detailOpen = false,
@@ -80,17 +101,16 @@ export function PlayerTile({
   onHeckle,
   onAttackPointerDown,
   onPickTarget,
+  onCancelPick,
   onAdjustPoison,
   onAdjustCommander,
+  onAdjustCounter,
 }: PlayerTileProps) {
   const theme = themeOf(player.themeId)
-  const minus = useInstantTap(() => onNudge(-1))
-  const plus = useInstantTap(() => onNudge(1))
   const manaShown = MANA_COLORS.filter((color) => player.mana[color] > 0)
   const room = roomById(player.undercityRoom)
   const interactive = !readOnly && !detailOpen
-  const tileRef = useRef<HTMLElement>(null)
-  const [editing, setEditing] = useState<ThreatEdit | null>(null)
+  const [tempMode, setTempMode] = useState<TempMode | null>(null)
   const threats = useMemo(
     () => commanderThreats(player, tablePlayers, mode),
     [player, tablePlayers, mode],
@@ -111,71 +131,77 @@ export function PlayerTile({
     !!room ||
     manaShown.length > 0
   const showPills = !player.eliminated && (hasThreats || otherPills)
+  const tempBlocked = readOnly || detailOpen || pickMode || player.eliminated
+  if (tempBlocked && tempMode) {
+    setTempMode(null)
+  }
+  const tempLive = !!tempMode && !tempBlocked
+  const pickLive = pickAttacker && !readOnly && !detailOpen && !player.eliminated
 
-  const editingLive =
-    !!editing &&
-    !readOnly &&
-    !detailOpen &&
-    !player.eliminated &&
-    (editing.kind === 'poison'
-      ? player.poison > 0
-      : commanderValueOf(player, editing.attackerId, editing.slot) > 0)
-  const activeEdit = editingLive ? editing : null
+  const tempValue = (() => {
+    if (!tempMode) return 0
+    if (tempMode.kind === 'poison') return player.poison
+    if (tempMode.kind === 'commander') {
+      return commanderValueOf(player, tempMode.attackerId, tempMode.slot)
+    }
+    return counterValueOf(player, tempMode.key)
+  })()
+
+  const tempCap =
+    tempMode?.kind === 'poison' ? 10 : tempMode?.kind === 'commander' ? 21 : null
+  const tempTone =
+    tempMode?.kind === 'poison'
+      ? threatTone(tempValue, 8, 10)
+      : tempMode?.kind === 'commander'
+        ? threatTone(tempValue, 18, 21)
+        : ''
+
   const editingThreat: CommanderThreat | null =
-    activeEdit?.kind === 'commander'
+    tempMode?.kind === 'commander'
       ? (threats.find(
-          (threat) => threat.attackerId === activeEdit.attackerId && threat.slot === activeEdit.slot,
+          (threat) => threat.attackerId === tempMode.attackerId && threat.slot === tempMode.slot,
         ) ?? {
-          attackerId: activeEdit.attackerId,
+          attackerId: tempMode.attackerId,
           attackerName:
-            tablePlayers.find((item) => item.id === activeEdit.attackerId)?.name ?? '対戦相手',
-          themeId: tablePlayers.find((item) => item.id === activeEdit.attackerId)?.themeId ?? 'silver',
-          slot: activeEdit.slot,
-          value: commanderValueOf(player, activeEdit.attackerId, activeEdit.slot),
+            tablePlayers.find((item) => item.id === tempMode.attackerId)?.name ?? '対戦相手',
+          themeId: tablePlayers.find((item) => item.id === tempMode.attackerId)?.themeId ?? 'silver',
+          slot: tempMode.slot,
+          value: commanderValueOf(player, tempMode.attackerId, tempMode.slot),
         })
       : null
-  const editingValue =
-    activeEdit?.kind === 'poison' ? player.poison : editingThreat ? editingThreat.value : 0
 
-  useEffect(() => {
-    if (!activeEdit || readOnly) return
-    const onPointerDown = (event: globalThis.PointerEvent) => {
-      const target = event.target
-      if (!(target instanceof Element)) return
-      if (target.closest('[data-threat-stepper]')) return
-      if (tileRef.current?.contains(target) && target.closest('[data-threat-chip]')) return
-      setEditing(null)
+  const adjustTemp = (delta: number) => {
+    if (!tempMode) return
+    if (tempMode.kind === 'poison') {
+      onAdjustPoison(delta)
+      return
     }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [activeEdit, readOnly])
+    if (tempMode.kind === 'commander') {
+      onAdjustCommander(tempMode.attackerId, tempMode.slot, delta)
+      return
+    }
+    onAdjustCounter(tempMode.key, delta)
+  }
+
+  const minus = useInstantTap(() => {
+    if (tempLive) adjustTemp(-1)
+    else onNudge(-1)
+  })
+  const plus = useInstantTap(() => {
+    if (tempLive) adjustTemp(1)
+    else onNudge(1)
+  })
 
   const openPoison = () => {
-    setEditing((current) => (current?.kind === 'poison' ? null : { kind: 'poison' }))
+    setTempMode({ kind: 'poison' })
   }
 
   const openCommander = (threat: CommanderThreat) => {
-    setEditing((current) =>
-      current?.kind === 'commander' &&
-      current.attackerId === threat.attackerId &&
-      current.slot === threat.slot
-        ? null
-        : { kind: 'commander', attackerId: threat.attackerId, slot: threat.slot },
-    )
+    setTempMode({ kind: 'commander', attackerId: threat.attackerId, slot: threat.slot })
   }
 
-  const adjustEditing = (delta: number) => {
-    if (!activeEdit) return
-    if (activeEdit.kind === 'poison') {
-      const next = Math.max(0, player.poison + delta)
-      onAdjustPoison(delta)
-      if (next <= 0) setEditing(null)
-      return
-    }
-    const current = commanderValueOf(player, activeEdit.attackerId, activeEdit.slot)
-    const next = Math.max(0, current + delta)
-    onAdjustCommander(activeEdit.attackerId, activeEdit.slot, delta)
-    if (next <= 0) setEditing(null)
+  const openCounter = (key: TileCounterKey) => {
+    setTempMode({ kind: 'counter', key })
   }
 
   const renderPoisonChip = () => {
@@ -192,10 +218,9 @@ export function PlayerTile({
     return (
       <button
         type="button"
-        className={`threat-chip poison ${tone} ${activeEdit?.kind === 'poison' ? 'on' : ''}`}
+        className={`threat-chip poison ${tone}`}
         data-threat-chip="poison"
         aria-label={`${player.name} の毒 ${player.poison}`}
-        aria-pressed={activeEdit?.kind === 'poison'}
         onPointerDown={stopTileTap}
         onClick={(event) => {
           event.stopPropagation()
@@ -210,10 +235,6 @@ export function PlayerTile({
   const renderCommanderChip = (threat: CommanderThreat) => {
     const attackerTheme = themeOf(threat.themeId)
     const tone = threatTone(threat.value, 18, 21)
-    const selected =
-      activeEdit?.kind === 'commander' &&
-      activeEdit.attackerId === threat.attackerId &&
-      activeEdit.slot === threat.slot
     const body = (
       <>
         <span aria-hidden="true">👑</span>
@@ -242,11 +263,10 @@ export function PlayerTile({
       <button
         key={`${threat.attackerId}-${threat.slot}`}
         type="button"
-        className={`threat-chip commander ${tone} ${selected ? 'on' : ''}`}
+        className={`threat-chip commander ${tone}`}
         data-threat-chip={`${threat.attackerId}-${threat.slot}`}
         style={style}
         aria-label={`${threat.attackerName}${threat.slot === 'partner' ? ' のパートナー' : ''} からの統率者ダメージ ${threat.value}`}
-        aria-pressed={selected}
         onPointerDown={stopTileTap}
         onClick={(event) => {
           event.stopPropagation()
@@ -258,18 +278,158 @@ export function PlayerTile({
     )
   }
 
+  const renderCounterChip = (key: TileCounterKey, chip: string) => {
+    const value = counterValueOf(player, key)
+    if (value <= 0) return null
+    const maxed = key === 'speed' && value >= 4
+    const label = maxed ? '最高速度' : `${chip} ${value}`
+    if (readOnly) {
+      return (
+        <span key={key} className={maxed ? 'max' : ''} data-counter-chip={key}>
+          {label}
+        </span>
+      )
+    }
+    return (
+      <button
+        key={key}
+        type="button"
+        className={`counter-chip ${maxed ? 'max' : ''}`}
+        data-counter-chip={key}
+        aria-label={`${player.name} の${COUNTER_LABEL[key]} ${value}`}
+        onPointerDown={stopTileTap}
+        onClick={(event) => {
+          event.stopPropagation()
+          openCounter(key)
+        }}
+      >
+        {label}
+      </button>
+    )
+  }
+
+  const tileClass = `tile ${player.eliminated ? 'down' : ''} ${compact ? 'compact' : ''} ${targeting ? 'targeting' : ''} ${targetable ? 'targetable' : ''} ${dropHover ? 'drop-hover' : ''} ${activeTurn ? 'active-turn' : ''} ${detailOpen ? 'detail-open' : ''} ${readOnly ? 'read-only' : ''} ${tempLive ? 'temp-mode' : ''} ${pickLive ? 'temp-mode pick-attack' : ''}`
+
+  const tileStyle = {
+    ['--tile-bg' as string]: theme.bg,
+    ['--tile-accent' as string]: theme.accent,
+    ['--tile-ink' as string]: theme.ink,
+  }
+
+  const tempIdentity = (() => {
+    if (!tempMode) return null
+    if (tempMode.kind === 'poison') {
+      return (
+        <span className="temp-id poison">
+          <span aria-hidden="true">☠️</span>
+          <span>毒</span>
+        </span>
+      )
+    }
+    if (tempMode.kind === 'commander' && editingThreat) {
+      const attackerTheme = themeOf(editingThreat.themeId)
+      return (
+        <span
+          className="temp-id commander"
+          style={{
+            ['--chip-accent' as string]: attackerTheme.accent,
+            ['--chip-bg' as string]: attackerTheme.bg,
+          }}
+        >
+          <span aria-hidden="true">👑</span>
+          <i className="chip-dot" />
+          <span className="temp-id-name">{editingThreat.attackerName}</span>
+          {editingThreat.slot === 'partner' ? <span className="chip-partner">②</span> : null}
+        </span>
+      )
+    }
+    if (tempMode.kind === 'counter') {
+      const chip = TILE_COUNTERS.find((item) => item.key === tempMode.key)?.chip ?? COUNTER_LABEL[tempMode.key]
+      return (
+        <span className="temp-id counter">
+          <span>{chip}</span>
+        </span>
+      )
+    }
+    return null
+  })()
+
   return (
     <article
-      ref={tileRef}
-      className={`tile ${player.eliminated ? 'down' : ''} ${compact ? 'compact' : ''} ${targeting ? 'targeting' : ''} ${targetable ? 'targetable' : ''} ${dropHover ? 'drop-hover' : ''} ${activeTurn ? 'active-turn' : ''} ${detailOpen ? 'detail-open' : ''} ${readOnly ? 'read-only' : ''}`}
+      className={tileClass}
       data-player-id={player.id}
-      style={{
-        ['--tile-bg' as string]: theme.bg,
-        ['--tile-accent' as string]: theme.accent,
-        ['--tile-ink' as string]: theme.ink,
-      }}
+      data-temp-mode={
+        pickLive ? 'attack-pick' : tempLive && tempMode ? (tempMode.kind === 'counter' ? tempMode.key : tempMode.kind) : undefined
+      }
+      style={tileStyle}
     >
-      {detailOpen && detail ? detail : (
+      {detailOpen && detail ? (
+        detail
+      ) : pickLive ? (
+        <>
+          <header className="temp-head">
+            <div className="temp-id attack">
+              <span aria-hidden="true">⚔️</span>
+              <span>攻撃先をタップ</span>
+            </div>
+          </header>
+          <div className="temp-pick">
+            <button
+              type="button"
+              className="temp-cancel"
+              aria-label="攻撃先選択をキャンセル"
+              onPointerDown={stopTileTap}
+              onClick={(event) => {
+                event.stopPropagation()
+                onCancelPick?.()
+              }}
+            >
+              キャンセル
+            </button>
+          </div>
+        </>
+      ) : tempLive && tempMode ? (
+        <>
+          <button
+            type="button"
+            className="zone minus"
+            aria-label={`${player.name} のカウンターを減らす`}
+            {...minus}
+          >
+            <span>−</span>
+          </button>
+          <button
+            type="button"
+            className="zone plus"
+            aria-label={`${player.name} のカウンターを増やす`}
+            {...plus}
+          >
+            <span>+</span>
+          </button>
+          <header className="temp-head">
+            {tempIdentity}
+            <button
+              type="button"
+              className="temp-back"
+              aria-label="ライフに戻る"
+              onPointerDown={stopTileTap}
+              onClick={(event) => {
+                event.stopPropagation()
+                setTempMode(null)
+              }}
+            >
+              ライフに戻る
+            </button>
+          </header>
+          <div className={`temp-readout ${tempTone}`} aria-live="polite">
+            <strong className="temp-num">{tempValue}</strong>
+            {tempCap !== null ? <span className="temp-cap">/ {tempCap}</span> : null}
+            {tempMode.kind === 'counter' && tempMode.key === 'speed' && tempValue >= 4 ? (
+              <span className="temp-max">最高速度</span>
+            ) : null}
+          </div>
+        </>
+      ) : (
         <>
           {interactive && !player.eliminated && !pickMode ? (
             <>
@@ -317,7 +477,7 @@ export function PlayerTile({
                   className="detail-btn"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => {
-                    setEditing(null)
+                    setTempMode(null)
                     onOpenSheet()
                   }}
                 >
@@ -331,17 +491,7 @@ export function PlayerTile({
             <div className="pills">
               {renderPoisonChip()}
               {threats.map(renderCommanderChip)}
-              {player.energy > 0 ? <span>EN {player.energy}</span> : null}
-              {player.experience > 0 ? <span>経験 {player.experience}</span> : null}
-              {player.rad > 0 ? <span>ラド {player.rad}</span> : null}
-              {player.commanderTax > 0 ? <span>税 {player.commanderTax}</span> : null}
-              {player.storm > 0 ? <span>嵐 {player.storm}</span> : null}
-              {player.speed > 0 ? (
-                <span className={player.speed >= 4 ? 'max' : ''}>
-                  {player.speed >= 4 ? '最高速度' : `速度 ${player.speed}`}
-                </span>
-              ) : null}
-              {player.ring > 0 ? <span>指輪 {player.ring}</span> : null}
+              {TILE_COUNTERS.map(({ key, chip }) => renderCounterChip(key, chip))}
               {player.monarch ? <span>統治者</span> : null}
               {player.initiative ? <span>イニシアチブ</span> : null}
               {player.citysBlessing ? <span>祝福</span> : null}
@@ -352,70 +502,6 @@ export function PlayerTile({
                   {player.mana[color]}
                 </span>
               ))}
-            </div>
-          ) : null}
-
-          {activeEdit && interactive && !player.eliminated ? (
-            <div
-              className={`threat-stepper ${activeEdit.kind === 'poison' ? 'poison' : ''} ${threatTone(editingValue, activeEdit.kind === 'poison' ? 8 : 18, activeEdit.kind === 'poison' ? 10 : 21)}`}
-              data-threat-stepper=""
-              style={
-                editingThreat
-                  ? {
-                      ['--chip-accent' as string]: themeOf(editingThreat.themeId).accent,
-                      ['--chip-bg' as string]: themeOf(editingThreat.themeId).bg,
-                    }
-                  : undefined
-              }
-              onPointerDown={stopTileTap}
-            >
-              <span className="threat-stepper-label">
-                {activeEdit.kind === 'poison' ? (
-                  <>☠️ 毒</>
-                ) : (
-                  <>
-                    <span aria-hidden="true">👑</span>
-                    <i className="chip-dot" />
-                    {editingThreat?.slot === 'partner' ? <span className="chip-partner">②</span> : null}
-                    <span>{editingThreat?.attackerName}</span>
-                  </>
-                )}
-              </span>
-              <button
-                type="button"
-                aria-label="減らす"
-                onPointerDown={stopTileTap}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  adjustEditing(-1)
-                }}
-              >
-                −
-              </button>
-              <strong>{editingValue}</strong>
-              <button
-                type="button"
-                aria-label="増やす"
-                onPointerDown={stopTileTap}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  adjustEditing(1)
-                }}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                className="threat-stepper-close"
-                aria-label="閉じる"
-                onPointerDown={stopTileTap}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setEditing(null)
-                }}
-              >
-                ×
-              </button>
             </div>
           ) : null}
 
